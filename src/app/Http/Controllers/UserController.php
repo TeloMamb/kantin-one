@@ -6,10 +6,10 @@ use App\DataTables\UsersDataTable;
 use App\DataTables\UsersTrashDataTable;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\ActivityLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
-use App\Services\ActivityLogger;
 
 class UserController extends Controller
 {
@@ -363,18 +363,18 @@ class UserController extends Controller
         $user->save();
 
         app(ActivityLogger::class)->log(
-        activity: 'user.status_changed',
-        description: 'Administrator berhasil mengubah status akun pengguna.',
-        subject: $user,
-        properties: [
-            'old' => [
-                'is_active' => $oldStatus,
-            ],
-            'new' => [
-                'is_active' => $user->is_active,
-            ],
-        ]
-    );
+            activity: 'user.status_changed',
+            description: 'Administrator berhasil mengubah status akun pengguna.',
+            subject: $user,
+            properties: [
+                'old' => [
+                    'is_active' => $oldStatus,
+                ],
+                'new' => [
+                    'is_active' => $user->is_active,
+                ],
+            ]
+        );
 
         $message = $user->is_active
             ? 'Akun berhasil diaktifkan kembali.'
@@ -517,7 +517,7 @@ class UserController extends Controller
 
     /* Reset Password */
     /* -------------------------------------------------------------------------- */
-    /* Halaman Utama Reset Password*/
+    /* Halaman Utama Reset Password */
     /* -------------------------------------------------------------------------- */
     public function resetPasswordUser()
     {

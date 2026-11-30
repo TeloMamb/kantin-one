@@ -18,6 +18,19 @@ class BuildingsRestoreDataTable extends DataTable
             ->editColumn('code', fn ($building) => $building->code)
             ->editColumn('name', fn ($building) => $building->name)
             ->editColumn('description', fn ($building) => $building->description ?: '-')
+            ->addColumn('floor_info', function ($building) {
+                $total = $building->floors->count();
+                $active = $building->floors->where('is_active', true)->count();
+                $inactive = $total - $active;
+
+                return '
+                    <div class="small">
+                        <div>Total: <strong>'.$total.' lantai</strong></div>
+                        <div class="text-success">Aktif: '.$active.'</div>
+                        <div class="text-secondary">Nonaktif: '.$inactive.'</div>
+                    </div>
+                ';
+            })
             ->editColumn('deleted_at', fn ($building) => $building->deleted_at->format('d-m-Y H:i'))
             ->addColumn('action', function ($building) {
                 return view('buildings.partials.restore-actions', compact('building'))->render();
@@ -25,13 +38,14 @@ class BuildingsRestoreDataTable extends DataTable
             ->filter(function ($query) {
                 $query->onlyTrashed();
             }, true)
-            ->rawColumns(['action'])
+            ->rawColumns(['floor_info', 'action'])
             ->setRowId('id');
     }
 
     public function query(Building $model): QueryBuilder
     {
         return $model->newQuery()
+            ->with('floors:id,building_id,name,is_active')
             ->onlyTrashed()
             ->latest('deleted_at');
     }
@@ -87,6 +101,10 @@ class BuildingsRestoreDataTable extends DataTable
             Column::make('code')->title('Kode Gedung'),
             Column::make('name')->title('Nama Gedung'),
             Column::make('description')->title('Deskripsi'),
+            Column::computed('floor_info')
+                ->title('Informasi Lantai')
+                ->searchable(false)
+                ->orderable(false),
             Column::make('deleted_at')->title('Tanggal Dihapus')
                 ->searchable(false),
 
@@ -103,6 +121,6 @@ class BuildingsRestoreDataTable extends DataTable
 
     protected function filename(): string
     {
-        return 'BuildingsRestore_' . date('YmdHis');
+        return 'BuildingsRestore_'.date('YmdHis');
     }
 }

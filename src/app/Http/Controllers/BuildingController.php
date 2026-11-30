@@ -2,13 +2,16 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Building;
-use App\Models\Floor;
-use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use App\DataTables\BuildingsDataTable;
 use App\DataTables\BuildingsInactiveDataTable;
 use App\DataTables\BuildingsRestoreDataTable;
+use App\DataTables\FloorsInactiveDataTable;
+use App\Models\Building;
+use App\Models\Floor;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use App\DataTables\FloorsRestoreDataTable;
 
 class BuildingController extends Controller
 {
@@ -18,6 +21,15 @@ class BuildingController extends Controller
             auth()->user()?->isAdministrator(),
             403,
             'Anda tidak memiliki akses ke halaman ini.'
+        );
+    }
+
+    private function ensureSuperAdmin(): void
+    {
+        abort_unless(
+            auth()->user()?->isSuperAdmin(),
+            403,
+            'Hanya Super Admin yang dapat mengakses halaman ini.'
         );
     }
 
@@ -35,23 +47,92 @@ class BuildingController extends Controller
         return $dataTable->render('buildings.index');
     }
 
-    public function inactive(BuildingsInactiveDataTable $dataTable)
+    public function inactive(BuildingsInactiveDataTable $dataTable, FloorsInactiveDataTable $floorsDataTable)
+    {
+        $this->ensureAdministrator();
+
+        return $dataTable->render('buildings.inactive', [
+            'floorsDataTable' => $floorsDataTable->html(),
+            'floors' => Floor::with([
+                'building' => function ($query) {
+                    $query->withTrashed()->select('id', 'name');
+                },
+            ])
+                ->where('is_active', false)
+                ->get(),
+        ]);
+    }
+
+    public function inactiveFloors(FloorsInactiveDataTable $dataTable)
     {
         $this->ensureAdministrator();
 
         return $dataTable->render('buildings.inactive');
     }
-
-    public function restorePage(BuildingsRestoreDataTable $dataTable)
+    
+    public function restoreFloors(FloorsRestoreDataTable $dataTable)
     {
-        $this->ensureAdministrator();
+        $this->ensureSuperAdmin();
 
         return $dataTable->render('buildings.restore');
     }
 
+    public function restorePage(BuildingsRestoreDataTable $dataTable, FloorsRestoreDataTable $floorsDataTable)
+    {
+        $this->ensureSuperAdmin();
+
+        return $dataTable->render('buildings.restore', [
+            'floorsDataTable' => $floorsDataTable->html(),
+        ]);
+    }
+
+    public function restoreFloor(Request $request)
+    {
+        $this->ensureSuperAdmin();
+
+        $validated = $request->validate([
+            'floor_id' => ['required', 'uuid'],
+        ]);
+
+        $floor = Floor::onlyTrashed()->with(['building' => function ($query) {
+            $query->withTrashed();
+        }])->findOrFail($validated['floor_id']);
+
+        if (! $floor->building || ! $floor->building->is_active || $floor->building->trashed())
+        {
+            return redirect()
+                ->route('buildings.restore')
+                ->with('error', 'Lantai tidak dapat dipulihkan karena gedung induk belum aktif. Aktifkan atau pulihkan gedung terlebih dahulu.');
+        }
+
+        $floor->restore();
+
+        return redirect()
+            ->route('buildings.restore')
+            ->with('success', 'Lantai berhasil dipulihkan.');
+    }
+
+    public function forceDeleteFloor(Request $request)
+    {
+        $this->ensureSuperAdmin();
+
+        $validated = $request->validate([
+            'floor_id' => ['required', 'uuid'],
+        ]);
+
+        $floor = Floor::onlyTrashed()
+            ->findOrFail($validated['floor_id']);
+
+        $floor->forceDelete();
+
+        return redirect()
+            ->route('buildings.restore')
+            ->with('success', 'Lantai berhasil dihapus permanen.');
+    }
+
     public function restore(Request $request)
     {
-        $this->ensureAdministrator();
+        $this->ensureSuperAdmin();
 
         $request->validate([
             'building_id' => ['required', 'uuid'],
@@ -60,11 +141,24 @@ class BuildingController extends Controller
         $building = Building::onlyTrashed()
             ->findOrFail($request->building_id);
 
-        $building->restore();
+        DB::transaction(function () use ($building) {
+            $building->is_active = false;
+            $building->restore();
+
+            $building->floors()
+                ->onlyTrashed()
+                ->where('deleted_with_building', true)
+                ->get()
+                ->each(function ($floor) {
+                    $floor->is_active = false;
+                    $floor->deleted_with_building = false;
+                    $floor->restore();
+                });
+        });
 
         return redirect()
             ->route('buildings.restore')
-            ->with('success', 'Gedung berhasil dipulihkan.');
+            ->with('success', 'Gedung dan seluruh lantai yang ikut terhapus berhasil dipulihkan.');
     }
 
     public function create()
@@ -82,11 +176,30 @@ class BuildingController extends Controller
             'code' => ['required', 'string', 'max:30', 'unique:buildings,code'],
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
+
+            'floors' => ['nullable', 'array'],
+            'floors.*.code' => ['required', 'string', 'max:30'],
+            'floors.*.name' => ['required', 'string', 'max:255'],
+            'floors.*.description' => ['nullable', 'string'],
         ]);
 
-        $building = new Building($validated);
-        $building->is_active = true;
-        $building->save();
+        $floors = $validated['floors'] ?? [];
+        unset($validated['floors']);
+
+        DB::transaction(function () use ($validated, $floors) {
+            $building = new Building($validated);
+            $building->is_active = true;
+            $building->save();
+
+            foreach ($floors as $floorData) {
+                $building->floors()->create([
+                    'code' => $floorData['code'],
+                    'name' => $floorData['name'],
+                    'description' => $floorData['description'] ?? null,
+                    'is_active' => true,
+                ]);
+            }
+        });
 
         return redirect()
             ->route('buildings.index')
@@ -133,18 +246,19 @@ class BuildingController extends Controller
     {
         $this->ensureAdministrator();
 
-        $building = $this->selectedBuilding();
-
-        abort_unless($building, 404);
-
         $validated = $request->validate([
             'floor_id' => ['required', 'uuid'],
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
         ]);
 
-        $floor = $building->floors()
-            ->findOrFail($validated['floor_id']);
+        $floor = Floor::findOrFail($validated['floor_id']);
+
+        if (! $floor->building?->is_active) {
+            return redirect()
+                ->back()
+                ->with('error', 'Lantai tidak dapat diedit karena gedung induk sedang nonaktif. Aktifkan gedung terlebih dahulu.');
+        }
 
         $floor->update([
             'name' => $validated['name'],
@@ -152,7 +266,7 @@ class BuildingController extends Controller
         ]);
 
         return redirect()
-            ->route('buildings.show')
+            ->back()
             ->with('success', 'Data lantai berhasil diperbarui.');
     }
 
@@ -160,50 +274,54 @@ class BuildingController extends Controller
     {
         $this->ensureAdministrator();
 
-        $building = $this->selectedBuilding();
-
-        abort_unless($building, 404);
-
         $validated = $request->validate([
             'floor_id' => ['required', 'uuid'],
         ]);
 
-        $floor = $building->floors()
-            ->findOrFail($validated['floor_id']);
+        $floor = Floor::findOrFail($validated['floor_id']);
+
+        if (! $floor->building?->is_active) {
+            return redirect()
+                ->back()
+                ->with('error', 'Lantai tidak dapat dihapus karena gedung induk sedang nonaktif. Aktifkan gedung terlebih dahulu.');
+        }
 
         if ($floor->tables()->exists()) {
             return redirect()
-                ->route('buildings.show')
+                ->route('buildings.show', ['id' => $floor->building_id])
                 ->with('error', 'Lantai tidak dapat dihapus karena masih memiliki data meja.');
         }
+
+        $buildingId = $floor->building_id;
 
         $floor->delete();
 
         return redirect()
-            ->route('buildings.show')
-            ->with('success', 'Lantai berhasil dihapus.');
+            ->back()
+            ->with('success', 'Status lantai berhasil diperbarui.');
     }
 
     public function toggleFloorStatus(Request $request)
     {
         $this->ensureAdministrator();
 
-        $building = $this->selectedBuilding();
-
-        abort_unless($building, 404);
-
         $validated = $request->validate([
             'floor_id' => ['required', 'uuid'],
         ]);
 
-        $floor = $building->floors()
-            ->findOrFail($validated['floor_id']);
+        $floor = Floor::findOrFail($validated['floor_id']);
+
+        if (! $floor->building->is_active) {
+            return redirect()
+                ->back()
+                ->with('error', 'Lantai tidak dapat diubah statusnya karena gedung induk sedang nonaktif. Aktifkan gedung terlebih dahulu.');
+        }
 
         $floor->is_active = ! $floor->is_active;
         $floor->save();
 
         return redirect()
-            ->route('buildings.show')
+            ->route('buildings.show', ['id' => $floor->building_id])
             ->with('success', 'Status lantai berhasil diperbarui.');
     }
 
@@ -216,6 +334,10 @@ class BuildingController extends Controller
         ]);
 
         session(['selected_building_id' => $validated['building_id']]);
+
+        if ($request->input('open_floor_modal')) {
+            session()->flash('open_floor_modal', true);
+        }
 
         return redirect()->route('buildings.show');
     }
@@ -291,6 +413,9 @@ class BuildingController extends Controller
 
         $building->is_active = ! $building->is_active;
         $building->save();
+        $building->floors()->update([
+            'is_active' => $building->is_active,
+        ]);
 
         return redirect()
             ->route('buildings.index')
@@ -307,12 +432,46 @@ class BuildingController extends Controller
 
         $building = Building::findOrFail($validated['building_id']);
 
-        $building->delete();
+        abort_if($building->is_active, 403, 'Gedung aktif tidak dapat dihapus.');
+
+        DB::transaction(function () use ($building) {
+            $building->floors()->update([
+                'is_active' => false,
+                'deleted_with_building' => true,
+                'deleted_at' => now(),
+            ]);
+
+            $building->delete();
+        });
 
         session()->forget('selected_building_id');
 
         return redirect()
-            ->route('buildings.index')
-            ->with('success', 'Gedung berhasil dihapus.');
+            ->route('buildings.inactive')
+            ->with('success', 'Gedung dan seluruh lantainya berhasil dihapus.');
+    }
+
+    public function forceDelete(Request $request)
+    {
+        $this->ensureSuperAdmin();
+
+        $validated = $request->validate([
+            'building_id' => ['required', 'uuid'],
+        ]);
+
+        $building = Building::onlyTrashed()
+            ->findOrFail($validated['building_id']);
+
+        if ($building->floors()->withTrashed()->exists()) {
+            return redirect()
+                ->route('buildings.restore')
+                ->with('error', 'Gedung tidak dapat dihapus permanen karena masih memiliki data lantai.');
+        }
+
+        $building->forceDelete();
+
+        return redirect()
+            ->route('buildings.restore')
+            ->with('success', 'Gedung berhasil dihapus permanen.');
     }
 }

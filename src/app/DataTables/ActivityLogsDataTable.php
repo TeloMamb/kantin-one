@@ -41,14 +41,11 @@ class ActivityLogsDataTable extends DataTable
             // Badge jenis aktivitas.
             ->addColumn('activity_label', function (ActivityLog $log) {
                 $class = match (true) {
-                    str_starts_with($log->activity, 'auth.') =>
-                        'bg-info bg-gradient text-dark',
+                    str_starts_with($log->activity, 'auth.') => 'bg-info bg-gradient text-dark',
 
-                    str_starts_with($log->activity, 'user.') =>
-                        'bg-primary bg-gradient',
+                    str_starts_with($log->activity, 'user.') => 'bg-primary bg-gradient',
 
-                    str_starts_with($log->activity, 'page.') =>
-                        'bg-secondary bg-gradient',
+                    str_starts_with($log->activity, 'page.') => 'bg-secondary bg-gradient',
 
                     default => 'bg-warning bg-gradient text-dark',
                 };

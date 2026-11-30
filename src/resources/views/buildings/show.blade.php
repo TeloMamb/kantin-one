@@ -248,5 +248,17 @@
 @endsection
 
 @push('scripts')
-    @vite('resources/js/pages/buildings/buildings.js')
+    @vite('resources/js/pages/buildings/floors.js')
+
+    @if (session('open_floor_modal'))
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                const modalElement = document.getElementById('addFloorModal');
+
+                if (modalElement) {
+                    bootstrap.Modal.getOrCreateInstance(modalElement).show();
+                }
+            });
+        </script>
+    @endif
 @endpush

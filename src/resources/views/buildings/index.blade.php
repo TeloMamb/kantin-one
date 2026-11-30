@@ -33,6 +33,14 @@
         ]) !!}
     </div>
 
+    {{-- Informasi Gedung Nonaktif --}}
+    <div class="alert alert-info mt-3 mb-0">
+        <i class="fas fa-info-circle me-2"></i>
+        Data gedung yang berstatus nonaktif tetap ditampilkan, tetapi tidak dapat dikelola
+        melalui halaman ini. Jika ingin mengaktifkan kembali data gedung tersebut,
+        silakan menuju halaman <strong>Gedung/Lahan Nonaktif</strong>.
+    </div>
+
 @endsection
 
 @push('scripts')

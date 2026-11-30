@@ -58,7 +58,7 @@ class TableDataTable extends DataTable
      */
     protected function filename(): string
     {
-        return 'Data_Meja_' . date('YmdHis');
+        return 'Data_Meja_'.date('YmdHis');
     }
 
     /**
@@ -182,7 +182,7 @@ class TableDataTable extends DataTable
                 'name',
                 'capacity',
                 'status_label',
-                'action'
+                'action',
             ]);
     }
 

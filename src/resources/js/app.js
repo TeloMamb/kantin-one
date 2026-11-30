@@ -28,3 +28,20 @@ if (successMessage) {
         timer: 1500
     });
 }
+
+// ==========================================
+// SWEETALERT: ERROR NOTIFICATION
+// ==========================================
+const errorMessage = document.querySelector(
+    'meta[name="flash-error"]'
+)?.content;
+
+if (errorMessage) {
+    Swal.fire({
+        icon: 'error',
+        title: 'Gagal!',
+        text: errorMessage,
+        showConfirmButton: true,
+        confirmButtonText: 'Mengerti'
+    });
+}

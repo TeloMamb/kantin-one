@@ -2,9 +2,9 @@
 
 namespace App\Http\Responses;
 
+use App\Services\ActivityLogger;
 use Illuminate\Http\JsonResponse;
 use Laravel\Fortify\Contracts\LoginResponse as LoginResponseContract;
-use App\Services\ActivityLogger;
 
 class LoginResponse implements LoginResponseContract
 {

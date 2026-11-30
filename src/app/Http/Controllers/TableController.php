@@ -2,13 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\DataTables\TableDataTable;
 use App\Models\Building;
 use App\Models\Canteen;
 use App\Models\Floor;
 use App\Models\Table;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use App\DataTables\TableDataTable;
 
 class TableController extends Controller
 {

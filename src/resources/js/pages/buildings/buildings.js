@@ -1,6 +1,5 @@
 document.addEventListener('DOMContentLoaded', () => {
     initBuildingManagement();
-    initFloorManagement();
 });
 
 /*
@@ -87,8 +86,9 @@ function initBuildingManagement() {
             const statusForm = event.target.closest('.building-status-form');
             const deleteForm = event.target.closest('.building-delete-form');
             const restoreForm = event.target.closest('.building-restore-form');
+            const forceDeleteForm = event.target.closest('.building-force-delete-form');
 
-            if (!statusForm && !deleteForm && !restoreForm) return;
+            if (!statusForm && !deleteForm && !restoreForm && !forceDeleteForm) return;
 
             event.preventDefault();
 
@@ -108,27 +108,35 @@ function initBuildingManagement() {
                 }
             }
 
-            if (deleteForm) {
-                if (restoreForm) {
-                    const result = await Swal.fire({
-                        title: 'Pulihkan Gedung?',
-                        text: 'Gedung akan dikembalikan ke Master Gedung.',
-                        icon: 'question',
-                        showCancelButton: true,
-                        confirmButtonText: 'Ya, pulihkan',
-                        cancelButtonText: 'Batal',
-                        confirmButtonColor: '#198754',
-                        reverseButtons: true,
-                    });
+            if (restoreForm) {
+                const result = await Swal.fire({
+                    title: 'Pulihkan Gedung?',
+                    text: 'Gedung akan dikembalikan ke halaman Gedung/Lahan Nonaktif.',
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonText: 'Ya, pulihkan',
+                    cancelButtonText: 'Batal',
+                    confirmButtonColor: '#198754',
+                    reverseButtons: true,
+                });
 
-                    if (result.isConfirmed) {
-                        restoreForm.submit();
-                    }
+                if (result.isConfirmed) {
+                    restoreForm.submit();
                 }
-                
+            }
+
+            if (deleteForm) {
+                const userRole = document.querySelector(
+                    'meta[name="user-role"]'
+                )?.content;
+
+                const deleteMessage = userRole === 'super_admin'
+                    ? 'Gedung akan dipindahkan ke Recycle Bin. Anda dapat memulihkannya melalui halaman Pemulihan Gedung/Lahan.'
+                    : 'Gedung akan dipindahkan ke Recycle Bin. Administrator tidak dapat memulihkan gedung yang telah dihapus. Pemulihan hanya dapat dilakukan oleh Super Admin.';
+
                 const result = await Swal.fire({
                     title: 'Hapus Gedung?',
-                    text: 'Gedung akan dipindahkan ke Recycle Bin.',
+                    text: deleteMessage,
                     icon: 'warning',
                     showCancelButton: true,
                     confirmButtonText: 'Ya, hapus',
@@ -139,6 +147,23 @@ function initBuildingManagement() {
 
                 if (result.isConfirmed) {
                     deleteForm.submit();
+                }
+            }
+
+            if (forceDeleteForm) {
+                const result = await Swal.fire({
+                    title: 'Hapus Gedung Permanen?',
+                    text: 'Data gedung tidak dapat dipulihkan kembali. Pastikan gedung tidak memiliki data lantai.',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonText: 'Ya, hapus permanen',
+                    cancelButtonText: 'Batal',
+                    confirmButtonColor: '#dc3545',
+                    reverseButtons: true,
+                });
+
+                if (result.isConfirmed) {
+                    forceDeleteForm.submit();
                 }
             }
         });
@@ -155,61 +180,5 @@ function initBuildingManagement() {
         if (window.jQuery) {
             $(`#${tableId}`).on('draw.dt', initializeTooltips);
         }
-    });
-}
-
-/*
-|--------------------------------------------------------------------------
-| Floor Management
-|--------------------------------------------------------------------------
-*/
-
-function initFloorManagement() {
-    document.addEventListener('submit', (event) => {
-        const statusForm = event.target.closest('.floor-status-form');
-
-        if (!statusForm) return;
-
-        event.preventDefault();
-
-        const isActive = statusForm.dataset.active === '1';
-
-        Swal.fire({
-            title: isActive ? 'Nonaktifkan Lantai?' : 'Aktifkan Lantai?',
-            text: isActive
-                ? 'Lantai yang dinonaktifkan tidak dapat digunakan.'
-                : 'Apakah Anda yakin ingin mengaktifkan lantai ini?',
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonText: isActive ? 'Ya, nonaktifkan' : 'Ya, aktifkan',
-            cancelButtonText: 'Batal',
-            confirmButtonColor: isActive ? '#dc3545' : '#198754',
-        }).then((result) => {
-            if (result.isConfirmed) {
-                statusForm.submit();
-            }
-        });
-    });
-
-    document.addEventListener('submit', (event) => {
-        const deleteForm = event.target.closest('.floor-delete-form');
-
-        if (!deleteForm) return;
-
-        event.preventDefault();
-
-        Swal.fire({
-            title: 'Hapus Lantai?',
-            text: 'Lantai akan dipindahkan ke data terhapus. Anda yakin ingin melanjutkan?',
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonText: 'Ya, hapus',
-            cancelButtonText: 'Batal',
-            confirmButtonColor: '#dc3545',
-        }).then((result) => {
-            if (result.isConfirmed) {
-                deleteForm.submit();
-            }
-        });
     });
 }

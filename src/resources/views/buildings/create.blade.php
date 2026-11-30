@@ -81,6 +81,22 @@
                 @enderror
             </div>
 
+            {{-- Daftar Lantai --}}
+            <div class="border-top pt-4 mt-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h5 class="mb-1">Daftar Lantai</h5>
+                        <small class="text-muted">Tambahkan lantai yang dimiliki gedung ini (opsional).</small>
+                    </div>
+
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="addFloorRow">
+                        <i class="fas fa-plus me-1"></i> Tambah Lantai
+                    </button>
+                </div>
+
+                <div id="floorRows"></div>
+            </div>
+
             <div class="d-flex justify-content-end gap-2">
                 <a href="{{ route('buildings.index') }}" class="btn btn-light">
                     Batal
@@ -96,4 +112,4 @@
 
 @endsection
 
-@vite('resources/js/pages/buildings/buildings.js')
+@vite('resources/js/pages/buildings/crud.js')

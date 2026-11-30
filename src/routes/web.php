@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\BuildingController;
 use App\Http\Controllers\CanteenController;
 use App\Http\Controllers\CustomerCartController;
@@ -11,7 +12,6 @@ use App\Http\Controllers\TenantOrderController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\ActivityLogController;
 
 Route::get('/', function () {
     if (! Auth::check()) {
@@ -327,9 +327,7 @@ Route::middleware(['auth', 'auth.session', 'prevent.back', 'role:administrator']
 
         Route::get('/inactive', 'inactive')->name('inactive');
         Route::post('/inactive/search', 'inactive')->name('inactive.search');
-        Route::get('/restore', 'restorePage')->name('restore');
-        Route::post('/restore/search', 'restorePage')->name('restore.search');
-        Route::post('/restore', 'restore')->name('restore.action');
+        Route::post('/inactive/floors/search', 'inactiveFloors')->name('inactive.floors.search');
     });
 
     /* -------------------------------------------------------------------------- */
@@ -440,6 +438,22 @@ Route::middleware(['auth', 'auth.session', 'prevent.back', 'role:administrator']
         ->name('tables.force-delete');
 });
 /* -------------------------------------------------------------------------- */
+
+
+Route::middleware(['auth', 'auth.session', 'prevent.back', 'role:super_admin'])
+    ->prefix('buildings')
+    ->name('buildings.')
+    ->controller(BuildingController::class)
+    ->group(function () {
+        Route::get('/restore', 'restorePage')->name('restore');
+        Route::post('/restore/search', 'restorePage')->name('restore.search');
+        Route::post('/restore/floors/search', 'restoreFloors')->name('restore.floors.search');
+        Route::post('/restore', 'restore')->name('restore.action');
+        Route::post('/restore/force-delete', 'forceDelete')->name('forceDelete');
+        Route::post('/restore/floors', 'restoreFloor')->name('floors.restore');
+        Route::post('/restore/floors/force-delete', 'forceDeleteFloor')->name('floors.forceDelete');
+});
+
 
 /* Dashboard - Kepala Pengelola Tenant */
 /* -------------------------------------------------------------------------- */

@@ -11,6 +11,12 @@
         @if (session('success'))
             <meta name="flash-success" content="{{ session('success') }}">
         @endif
+        @if (session('error'))
+            <meta name="flash-error" content="{{ session('error') }}">
+        @endif
+        @if (auth()->check())
+            <meta name="user-role" content="{{ auth()->user()->role }}">
+        @endif
     </head>
     <body>
         @yield('content')

@@ -67,32 +67,38 @@
                             'id' => 'submenu-buildings',
                             'icon' => 'fa-solid fa-building',
                             'active' => ['buildings*'],
-                            'submenu' => [
+                            'submenu' => array_merge(
                                 [
-                                    'label' => 'Master Gedung/Lahan',
-                                    'icon' => 'fa-solid fa-list',
-                                    'url' => route('buildings.index'),
-                                    'active' => ['buildings'],
+                                    [
+                                        'label' => 'Master Gedung/Lahan',
+                                        'icon' => 'fa-solid fa-list',
+                                        'url' => route('buildings.index'),
+                                        'active' => ['buildings'],
+                                    ],
+                                    [
+                                        'label' => 'Tambah Gedung/Lahan',
+                                        'icon' => 'fa-solid fa-plus',
+                                        'url' => route('buildings.create'),
+                                        'active' => ['buildings/create'],
+                                    ],
+                                    [
+                                        'label' => 'Gedung/Lahan Nonaktif',
+                                        'icon' => 'fa-solid fa-building-circle-xmark',
+                                        'url' => route('buildings.inactive'),
+                                        'active' => ['buildings/inactive'],
+                                    ],
                                 ],
-                                [
-                                    'label' => 'Tambah Gedung/Lahan',
-                                    'icon' => 'fa-solid fa-plus',
-                                    'url' => route('buildings.create'),
-                                    'active' => ['buildings/create'],
-                                ],
-                                [
-                                    'label' => 'Gedung/Lahan Nonaktif',
-                                    'icon' => 'fa-solid fa-building-circle-xmark',
-                                    'url' => route('buildings.inactive'),
-                                    'active' => ['buildings/inactive'],
-                                ],
-                                [
-                                    'label' => 'Pemulihan Gedung/Lahan',
-                                    'icon' => 'fa-solid fa-building-shield',
-                                    'url' => route('buildings.restore'),
-                                    'active' => ['buildings/restore'],
-                                ],
-                            ],
+                                auth()->user()?->isSuperAdmin()
+                                    ? [
+                                        [
+                                            'label' => 'Pemulihan Gedung/Lahan',
+                                            'icon' => 'fa-solid fa-building-shield',
+                                            'url' => route('buildings.restore'),
+                                            'active' => ['buildings/restore'],
+                                        ],
+                                    ]
+                                    : []
+                            ),
                         ],
                         [
                             'label' => 'Kantin',

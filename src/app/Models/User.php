@@ -46,6 +46,15 @@ class User extends Authenticatable
         return in_array($this->role, ['super_admin', 'administrator'], true);
     }
 
+    private function ensureSuperAdmin(): void
+    {
+        abort_unless(
+            auth()->user()?->isSuperAdmin(),
+            403,
+            'Hanya Super Admin yang dapat mengakses halaman ini.'
+        );
+    }
+
     public function isCanteenManager(): bool
     {
         return $this->role === 'canteen_manager';

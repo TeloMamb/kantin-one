@@ -30,6 +30,7 @@ export default defineConfig({
 
                 // Buildings
                 'resources/js/pages/buildings/buildings.js',
+                'resources/js/pages/buildings/floors.js',
 
                 // Tables
                 'resources/js/pages/tables/tables.js',

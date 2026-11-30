@@ -18,23 +18,37 @@ class BuildingsInactiveDataTable extends DataTable
             ->editColumn('code', fn ($building) => $building->code)
             ->editColumn('name', fn ($building) => $building->name)
             ->editColumn('description', fn ($building) => $building->description ?: '-')
+            ->addColumn('floor_info', function ($building) {
+                $total = $building->floors->count();
+                $active = $building->floors->where('is_active', true)->count();
+                $inactive = $total - $active;
+
+                return '
+                    <div class="small">
+                        <div>Total: <strong>'.$total.' lantai</strong></div>
+                        <div class="text-success">Aktif: '.$active.'</div>
+                        <div class="text-secondary">Nonaktif: '.$inactive.'</div>
+                    </div>
+                ';
+            })
             ->addColumn('status_label', function ($building) {
                 return '<span class="badge bg-secondary">Nonaktif</span>';
             })
             ->addColumn('action', function ($building) {
-                return view('buildings.partials.actions', compact('building'))->render();
+                return view('buildings.partials.inactive-actions', compact('building'))->render();
             })
             ->filter(function ($query) {
                 // Halaman ini hanya menampilkan gedung nonaktif.
                 $query->where('is_active', false);
             }, true)
-            ->rawColumns(['status_label', 'action'])
+            ->rawColumns(['status_label', 'floor_info', 'action'])
             ->setRowId('id');
     }
 
     public function query(Building $model): QueryBuilder
     {
         return $model->newQuery()
+            ->with('floors:id,building_id,name,is_active')
             ->where('is_active', false)
             ->latest();
     }
@@ -96,6 +110,11 @@ class BuildingsInactiveDataTable extends DataTable
             Column::make('description')
                 ->title('Deskripsi'),
 
+            Column::computed('floor_info')
+                ->title('Informasi Lantai')
+                ->searchable(false)
+                ->orderable(false),
+
             Column::computed('status_label')
                 ->title('Status')
                 ->searchable(false)
@@ -114,6 +133,6 @@ class BuildingsInactiveDataTable extends DataTable
 
     protected function filename(): string
     {
-        return 'BuildingsInactive_' . date('YmdHis');
+        return 'BuildingsInactive_'.date('YmdHis');
     }
 }

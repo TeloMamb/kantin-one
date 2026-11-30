@@ -24,31 +24,44 @@ class BuildingsDataTable extends DataTable
             ->editColumn('description', function ($building) {
                 return $building->description ?: '-';
             })
+            ->addColumn('floors', function ($building) {
+                $floorNames = $building->floors->pluck('name');
+
+                return $floorNames->isNotEmpty()
+                    ? e($floorNames->implode(', '))
+                    : '-';
+            })
             ->addColumn('status_label', function ($building) {
                 return $building->is_active
                     ? '<span class="badge bg-success">Aktif</span>'
                     : '<span class="badge bg-secondary">Nonaktif</span>';
             })
             ->addColumn('action', function ($building) {
-                return view('buildings.partials.actions', compact('building'))->render();
+                if (! $building->is_active) {
+                    return '-';
+                }
+
+                return view('buildings.partials.master-actions', compact('building'))->render();
             })
             ->filter(function ($query) {
-                    if (request()->filled('status')) {
-                        $query->where(
-                            'is_active',
-                            request('status') === '1'
-                        );
-                    }
-                }, true)
+                if (request()->filled('status')) {
+                    $query->where(
+                        'is_active',
+                        request('status') === '1'
+                    );
+                }
+            }, true)
             ->rawColumns(['status_label', 'action'])
             ->setRowId('id');
     }
 
     public function query(Building $model): QueryBuilder
     {
-        return $model->newQuery()->latest();
+        return $model->newQuery()
+            ->with('floors:id,building_id,name')
+            ->latest();
     }
-    
+
     public function html(): HtmlBuilder
     {
         return $this->builder()
@@ -95,7 +108,7 @@ class BuildingsDataTable extends DataTable
     {
         return [
             Column::make('DT_RowIndex')
-                ->title('No')
+                ->title('#')
                 ->searchable(false)
                 ->orderable(false)
                 ->width(50),
@@ -105,6 +118,11 @@ class BuildingsDataTable extends DataTable
 
             Column::make('name')
                 ->title('Nama Gedung'),
+
+            Column::make('floors')
+                ->title('Lantai')
+                ->searchable(false)
+                ->orderable(false),
 
             Column::make('description')
                 ->title('Deskripsi'),
@@ -127,6 +145,6 @@ class BuildingsDataTable extends DataTable
 
     protected function filename(): string
     {
-        return 'Buildings_' . date('YmdHis');
+        return 'Buildings_'.date('YmdHis');
     }
 }
