@@ -121,14 +121,14 @@
                                 [
                                     'label' => 'Kantin Nonaktif',
                                     'icon' => 'fa-solid fa-shop-slash',
-                                    'url' => '#',
-                                    'active' => [''],
+                                    'url' => route('canteens.inactive'),
+                                    'active' => ['canteens/inactive'],
                                 ],
                                 [
                                     'label' => 'Pemulihan Kantin',
                                     'icon' => 'fa-solid fa-shield-halved',
-                                    'url' => '#',
-                                    'active' => [''],
+                                    'url' => route('canteens.restore'),
+                                    'active' => ['canteens/restore'],
                                 ],
                             ],
                         ],

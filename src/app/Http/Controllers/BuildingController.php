@@ -6,19 +6,24 @@ use App\DataTables\BuildingsDataTable;
 use App\DataTables\BuildingsInactiveDataTable;
 use App\DataTables\BuildingsRestoreDataTable;
 use App\DataTables\FloorsInactiveDataTable;
+use App\DataTables\FloorsRestoreDataTable;
 use App\Models\Building;
 use App\Models\Floor;
+use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
-use App\DataTables\FloorsRestoreDataTable;
 
 class BuildingController extends Controller
 {
     private function ensureAdministrator(): void
     {
+        /** @var User|null $user */
+        $user = Auth::user();
+
         abort_unless(
-            auth()->user()?->isAdministrator(),
+            $user?->isAdministrator(),
             403,
             'Anda tidak memiliki akses ke halaman ini.'
         );
@@ -26,8 +31,11 @@ class BuildingController extends Controller
 
     private function ensureSuperAdmin(): void
     {
+        /** @var User|null $user */
+        $user = Auth::user();
+
         abort_unless(
-            auth()->user()?->isSuperAdmin(),
+            $user?->isSuperAdmin(),
             403,
             'Hanya Super Admin yang dapat mengakses halaman ini.'
         );
@@ -69,7 +77,7 @@ class BuildingController extends Controller
 
         return $dataTable->render('buildings.inactive');
     }
-    
+
     public function restoreFloors(FloorsRestoreDataTable $dataTable)
     {
         $this->ensureSuperAdmin();
@@ -98,8 +106,7 @@ class BuildingController extends Controller
             $query->withTrashed();
         }])->findOrFail($validated['floor_id']);
 
-        if (! $floor->building || ! $floor->building->is_active || $floor->building->trashed())
-        {
+        if (! $floor->building || ! $floor->building->is_active || $floor->building->trashed()) {
             return redirect()
                 ->route('buildings.restore')
                 ->with('error', 'Lantai tidak dapat dipulihkan karena gedung induk belum aktif. Aktifkan atau pulihkan gedung terlebih dahulu.');
@@ -376,7 +383,7 @@ class BuildingController extends Controller
 
         $building = $this->selectedBuilding();
 
-        abort_unless($building, 404);
+        abort_unless($building && $building->is_active, 404);
 
         return view('buildings.edit', compact('building'));
     }
@@ -387,7 +394,7 @@ class BuildingController extends Controller
 
         $building = $this->selectedBuilding();
 
-        abort_unless($building, 404);
+        abort_unless($building && $building->is_active, 404);
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -462,16 +469,18 @@ class BuildingController extends Controller
         $building = Building::onlyTrashed()
             ->findOrFail($validated['building_id']);
 
-        if ($building->floors()->withTrashed()->exists()) {
-            return redirect()
-                ->route('buildings.restore')
-                ->with('error', 'Gedung tidak dapat dihapus permanen karena masih memiliki data lantai.');
-        }
+        DB::transaction(function () use ($building) {
+            // Hapus permanen seluruh lantai, termasuk yang sudah Soft Delete.
+            $building->floors()
+                ->withTrashed()
+                ->forceDelete();
 
-        $building->forceDelete();
+            // Hapus permanen gedung induk.
+            $building->forceDelete();
+        });
 
         return redirect()
             ->route('buildings.restore')
-            ->with('success', 'Gedung berhasil dihapus permanen.');
+            ->with('success', 'Gedung dan seluruh lantainya berhasil dihapus permanen.');
     }
 }

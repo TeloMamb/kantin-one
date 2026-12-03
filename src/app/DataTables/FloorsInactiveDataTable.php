@@ -63,6 +63,22 @@ class FloorsInactiveDataTable extends DataTable
                 'searching' => true,
                 'ordering' => true,
                 'autoWidth' => false,
+                'language' => [
+                    'search' => 'Cari:',
+                    'searchPlaceholder' => 'Cari nama atau kode lantai...',
+                    'lengthMenu' => 'Tampilkan _MENU_ data',
+                    'info' => 'Menampilkan _START_–_END_ dari _TOTAL_ lantai',
+                    'infoEmpty' => 'Tidak ada data',
+                    'zeroRecords' => 'Data tidak ditemukan',
+                    'emptyTable' => 'Tidak ada lantai nonaktif',
+                    'processing' => 'Memuat data...',
+                    'paginate' => [
+                        'first' => 'Pertama',
+                        'last' => 'Terakhir',
+                        'next' => 'Berikutnya',
+                        'previous' => 'Sebelumnya',
+                    ],
+                ],
             ])
             ->processing(true)
             ->serverSide(true);

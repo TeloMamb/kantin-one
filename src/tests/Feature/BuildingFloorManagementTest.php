@@ -278,4 +278,102 @@ class BuildingFloorManagementTest extends TestCase
             'deleted_with_building' => false,
         ]);
     }
+
+    public function test_super_admin_can_permanently_delete_a_soft_deleted_floor(): void
+    {
+        $superAdmin = $this->createUser('super_admin');
+        $master = $this->createMasterData();
+
+        // Hapus lantai secara soft delete.
+        $master['floor']->delete();
+
+        $this->assertSoftDeleted('floors', [
+            'id' => $master['floor']->id,
+        ]);
+
+        // Hapus permanen lantai.
+        $response = $this->actingAs($superAdmin)
+            ->post(route('buildings.floors.forceDelete'), [
+                'floor_id' => $master['floor']->id,
+            ]);
+
+        $response->assertRedirect(route('buildings.restore'));
+
+        $this->assertDatabaseMissing('floors', [
+            'id' => $master['floor']->id,
+        ]);
+    }
+
+    public function test_super_admin_can_permanently_delete_a_building_without_floors(): void
+    {
+        $superAdmin = $this->createUser('super_admin');
+        $master = $this->createMasterData();
+
+        // Hapus lantai terlebih dahulu.
+        $master['floor']->delete();
+
+        // Hapus permanen lantai.
+        $master['floor']->forceDelete();
+
+        // Nonaktifkan dan hapus gedung.
+        $master['building']->update([
+            'is_active' => false,
+        ]);
+
+        $master['building']->delete();
+
+        $this->assertSoftDeleted('buildings', [
+            'id' => $master['building']->id,
+        ]);
+
+        // Hapus permanen gedung.
+        $response = $this->actingAs($superAdmin)
+            ->post(route('buildings.forceDelete'), [
+                'building_id' => $master['building']->id,
+            ]);
+
+        $response->assertRedirect(route('buildings.restore'));
+
+        $this->assertDatabaseMissing('buildings', [
+            'id' => $master['building']->id,
+        ]);
+    }
+
+    public function test_super_admin_can_permanently_delete_building_with_existing_floors(): void
+    {
+        $superAdmin = $this->createUser('super_admin');
+        $master = $this->createMasterData();
+
+        // Nonaktifkan gedung.
+        $master['building']->update([
+            'is_active' => false,
+        ]);
+
+        // Hapus gedung dan lantai secara soft delete.
+        $master['building']->delete();
+        $master['floor']->delete();
+
+        // Hapus permanen gedung.
+        $response = $this->actingAs($superAdmin)
+            ->post(route('buildings.forceDelete'), [
+                'building_id' => $master['building']->id,
+            ]);
+
+        $response->assertRedirect(route('buildings.restore'));
+
+        $response->assertSessionHas(
+            'success',
+            'Gedung dan seluruh lantainya berhasil dihapus permanen.'
+        );
+
+        // Gedung harus benar-benar hilang.
+        $this->assertDatabaseMissing('buildings', [
+            'id' => $master['building']->id,
+        ]);
+
+        // Lantai juga harus benar-benar hilang.
+        $this->assertDatabaseMissing('floors', [
+            'id' => $master['floor']->id,
+        ]);
+    }
 }

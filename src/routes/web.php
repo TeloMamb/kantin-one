@@ -299,6 +299,13 @@ Route::middleware(['auth', 'auth.session', 'prevent.back', 'role:administrator']
     Route::put('/canteens/edit', [CanteenController::class, 'update'])
         ->name('canteens.update');
 
+    /* Kantin Nonaktif */
+    Route::post('/canteens/inactive/search', [CanteenController::class, 'inactive'])
+        ->name('canteens.inactive.search');
+
+    Route::get('/canteens/inactive', [CanteenController::class, 'inactive'])
+        ->name('canteens.inactive');
+
     /* Status & Delete */
     Route::post('/canteens/status', [CanteenController::class, 'toggleStatus'])
         ->name('canteens.toggle-status');
@@ -439,7 +446,6 @@ Route::middleware(['auth', 'auth.session', 'prevent.back', 'role:administrator']
 });
 /* -------------------------------------------------------------------------- */
 
-
 Route::middleware(['auth', 'auth.session', 'prevent.back', 'role:super_admin'])
     ->prefix('buildings')
     ->name('buildings.')
@@ -452,8 +458,15 @@ Route::middleware(['auth', 'auth.session', 'prevent.back', 'role:super_admin'])
         Route::post('/restore/force-delete', 'forceDelete')->name('forceDelete');
         Route::post('/restore/floors', 'restoreFloor')->name('floors.restore');
         Route::post('/restore/floors/force-delete', 'forceDeleteFloor')->name('floors.forceDelete');
-});
+    });
 
+Route::middleware(['auth', 'auth.session', 'prevent.back', 'role:super_admin'])
+    ->group(function () {
+        Route::post('/canteens/restore/search', [CanteenController::class, 'restoreIndex'])->name('canteens.restore.search');
+        Route::get('/canteens/restore', [CanteenController::class, 'restoreIndex'])->name('canteens.restore');
+        Route::post('/canteens/restore', [CanteenController::class, 'restore'])->name('canteens.restore.action');
+        Route::post('/canteens/force-delete', [CanteenController::class, 'forceDelete'])->name('canteens.forceDelete');
+    });
 
 /* Dashboard - Kepala Pengelola Tenant */
 /* -------------------------------------------------------------------------- */

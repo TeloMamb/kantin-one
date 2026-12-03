@@ -4,15 +4,36 @@ namespace App\Http\Controllers;
 
 use App\Models\Canteen;
 use Illuminate\Http\Request;
+use App\DataTables\CanteensDataTable;
+use App\DataTables\CanteensInactiveDataTable;
+use App\DataTables\CanteensRestoreDataTable;
+use App\Models\User;
+use Illuminate\Support\Facades\Auth;
 
 class CanteenController extends Controller
 {
+    
     private function ensureAdministrator(): void
     {
+        /** @var User|null $user */
+        $user = Auth::user();
+
         abort_unless(
-            auth()->user()?->isAdministrator(),
+            $user?->isAdministrator(),
             403,
             'Anda tidak memiliki akses ke halaman ini.'
+        );
+    }
+
+    private function ensureSuperAdmin(): void
+    {
+        /** @var User|null $user */
+        $user = Auth::user();
+
+        abort_unless(
+            $user?->isSuperAdmin(),
+            403,
+            'Hanya Super Admin yang dapat mengakses halaman ini.'
         );
     }
 
@@ -34,31 +55,11 @@ class CanteenController extends Controller
         return Canteen::findOrFail($canteenId);
     }
 
-    public function index(Request $request)
+    public function index(CanteensDataTable $dataTable)
     {
         $this->ensureAdministrator();
 
-        $canteens = Canteen::query()
-            ->when($request->input('search'), function ($query, $search) {
-                $query->where(function ($q) use ($search) {
-                    $q->where('code', 'like', "%{$search}%")
-                        ->orWhere('name', 'like', "%{$search}%");
-                });
-            })
-            ->when(
-                $request->input('status') !== null &&
-                $request->input('status') !== '',
-                fn ($query) => $query->where('is_active', $request->input('status'))
-            )
-            ->latest()
-            ->paginate(10)
-            ->withQueryString();
-
-        if ($request->ajax()) {
-            return view('canteens.partials.table', compact('canteens'));
-        }
-
-        return view('canteens.index', compact('canteens'));
+        return $dataTable->render('canteens.index');
     }
 
     public function create()
@@ -117,12 +118,14 @@ class CanteenController extends Controller
 
         return redirect()->route('canteens.edit');
     }
-
+    
     public function edit()
     {
         $this->ensureAdministrator();
 
         $canteen = $this->selectedCanteen();
+
+        abort_unless($canteen->is_active, 404);
 
         return view('canteens.edit', compact('canteen'));
     }
@@ -133,7 +136,7 @@ class CanteenController extends Controller
 
         $canteen = $this->selectedCanteen();
 
-        abort_unless($canteen, 404);
+        abort_unless($canteen->is_active, 404);
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -162,11 +165,82 @@ class CanteenController extends Controller
         return back()->with('success', $message);
     }
 
+    public function inactive(CanteensInactiveDataTable $dataTable)
+    {
+        $this->ensureAdministrator();
+
+        return $dataTable->render('canteens.inactive');
+    }
+
+    public function restoreIndex(CanteensRestoreDataTable $dataTable)
+    {
+        $this->ensureSuperAdmin();
+
+        return $dataTable->render('canteens.restore');
+    }
+
+    public function restore(Request $request)
+    {
+        $this->ensureSuperAdmin();
+
+        $validated = $request->validate([
+            'canteen_id' => ['required', 'uuid'],
+        ]);
+
+        $canteen = Canteen::onlyTrashed()
+            ->findOrFail($validated['canteen_id']);
+
+        // Kantin yang dipulihkan tetap berstatus nonaktif.
+        $canteen->is_active = false;
+        $canteen->restore();
+
+        return redirect()
+            ->route('canteens.restore')
+            ->with('success', 'Kantin berhasil dipulihkan.');
+    }
+
+    public function forceDelete(Request $request)
+    {
+        $this->ensureSuperAdmin();
+
+        $validated = $request->validate([
+            'canteen_id' => ['required', 'uuid'],
+        ]);
+
+        $canteen = Canteen::onlyTrashed()
+            ->findOrFail($validated['canteen_id']);
+
+        // Jangan menghapus kantin jika masih digunakan oleh data meja.
+        abort_if(
+            \Illuminate\Support\Facades\DB::table('tables')
+                ->where('canteen_id', $canteen->id)
+                ->exists(),
+            403,
+            'Kantin tidak dapat dihapus permanen karena masih digunakan oleh meja. Relokasi atau lepaskan keterkaitan meja terlebih dahulu.'
+        );
+
+        $canteen->forceDelete();
+
+        if (session('canteens.selected_canteen_id') === $canteen->id) {
+            session()->forget('canteens.selected_canteen_id');
+        }
+
+        return redirect()
+            ->route('canteens.restore')
+            ->with('success', 'Kantin berhasil dihapus permanen.');
+    }
+    
     public function destroy(Request $request)
     {
         $this->ensureAdministrator();
 
         $canteen = $this->selectCanteen($request);
+
+        abort_if(
+            $canteen->is_active,
+            403,
+            'Kantin aktif tidak dapat dihapus. Nonaktifkan kantin terlebih dahulu.'
+        );
 
         $canteen->delete();
 
@@ -175,7 +249,7 @@ class CanteenController extends Controller
         }
 
         return redirect()
-            ->route('canteens.index')
-            ->with('success', 'Master kantin berhasil dihapus.');
+            ->route('canteens.inactive')
+            ->with('success', 'Kantin berhasil dihapus dan dipindahkan ke Recycle Bin.');
     }
 }

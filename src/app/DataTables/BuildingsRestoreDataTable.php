@@ -45,7 +45,12 @@ class BuildingsRestoreDataTable extends DataTable
     public function query(Building $model): QueryBuilder
     {
         return $model->newQuery()
-            ->with('floors:id,building_id,name,is_active')
+            ->with([
+                'floors' => function ($query) {
+                    $query->withTrashed()
+                        ->select('id', 'building_id', 'name', 'is_active');
+                },
+            ])
             ->onlyTrashed()
             ->latest('deleted_at');
     }
