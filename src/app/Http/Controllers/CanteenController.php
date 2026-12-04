@@ -9,6 +9,9 @@ use App\DataTables\CanteensInactiveDataTable;
 use App\DataTables\CanteensRestoreDataTable;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use App\Models\Building;
+use App\Models\Floor;
+use Illuminate\Validation\Rule;
 
 class CanteenController extends Controller
 {
@@ -59,14 +62,29 @@ class CanteenController extends Controller
     {
         $this->ensureAdministrator();
 
-        return $dataTable->render('canteens.index');
+        $buildings = Building::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
+        return $dataTable->render('canteens.index', compact('buildings'));
     }
 
     public function create()
     {
         $this->ensureAdministrator();
 
-        return view('canteens.create');
+        $buildings = Building::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
+        $floors = Floor::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
+        return view('canteens.create', compact('buildings', 'floors'));
     }
 
     public function store(Request $request)
@@ -77,6 +95,23 @@ class CanteenController extends Controller
             'code' => ['required', 'string', 'max:30', 'unique:canteens,code'],
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
+
+            'building_id' => [
+                'nullable',
+                'uuid',
+                Rule::exists('buildings', 'id')
+                    ->where('is_active', true)
+                    ->whereNull('deleted_at'),
+            ],
+
+            'floor_id' => [
+                'nullable',
+                'uuid',
+                Rule::exists('floors', 'id')
+                    ->where('building_id', $request->input('building_id'))
+                    ->where('is_active', true)
+                    ->whereNull('deleted_at'),
+            ],
         ]);
 
         $canteen = new Canteen($validated);
@@ -169,14 +204,30 @@ class CanteenController extends Controller
     {
         $this->ensureAdministrator();
 
-        return $dataTable->render('canteens.inactive');
+        $buildings = Building::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
+        return $dataTable->render(
+            'canteens.inactive',
+            compact('buildings')
+        );
     }
 
     public function restoreIndex(CanteensRestoreDataTable $dataTable)
     {
         $this->ensureSuperAdmin();
 
-        return $dataTable->render('canteens.restore');
+        $buildings = Building::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
+        return $dataTable->render(
+            'canteens.restore',
+            compact('buildings')
+        );
     }
 
     public function restore(Request $request)

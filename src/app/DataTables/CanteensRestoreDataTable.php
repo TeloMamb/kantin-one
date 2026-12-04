@@ -17,6 +17,16 @@ class CanteensRestoreDataTable extends DataTable
             ->addIndexColumn()
             ->editColumn('code', fn ($canteen) => $canteen->code)
             ->editColumn('name', fn ($canteen) => $canteen->name)
+            ->addColumn('location', function ($canteen) {
+                if (! $canteen->building) {
+                    return '-';
+                }
+
+                return $canteen->building->name
+                    . ($canteen->floor
+                        ? ' (' . $canteen->floor->name . ')'
+                        : '');
+            })
             ->editColumn('description', fn ($canteen) => $canteen->description ?: '-')
             ->editColumn('deleted_at', function ($canteen) {
                 return $canteen->deleted_at?->format('d-m-Y H:i') ?? '-';
@@ -29,6 +39,10 @@ class CanteensRestoreDataTable extends DataTable
             })
             ->filter(function ($query) {
                 $query->onlyTrashed();
+
+                if (request()->filled('building_id')) {
+                    $query->where('building_id', request('building_id'));
+                }
             }, true)
             ->rawColumns(['action'])
             ->setRowId('id');
@@ -37,6 +51,7 @@ class CanteensRestoreDataTable extends DataTable
     public function query(Canteen $model): QueryBuilder
     {
         return $model->newQuery()
+            ->with(['building', 'floor'])
             ->onlyTrashed()
             ->latest('deleted_at');
     }
@@ -51,6 +66,9 @@ class CanteensRestoreDataTable extends DataTable
                 'headers' => [
                     'X-CSRF-TOKEN' => csrf_token(),
                 ],
+                'data' => 'function(data) {
+                    data.building_id = document.querySelector("#restoreCanteenLocation")?.value ?? "";
+                }',
             ])
             ->orderBy(1)
             ->pageLength(10)
@@ -91,6 +109,10 @@ class CanteensRestoreDataTable extends DataTable
 
             Column::make('code')->title('Kode Kantin'),
             Column::make('name')->title('Nama Kantin'),
+            Column::computed('location')
+                ->title('Lokasi')
+                ->searchable(false)
+                ->orderable(false),
             Column::make('description')->title('Deskripsi'),
 
             Column::make('deleted_at')

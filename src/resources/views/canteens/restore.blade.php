@@ -1,3 +1,4 @@
+
 @extends('layouts.dashboard')
 
 @section('page-title', 'Pemulihan Kantin')
@@ -11,7 +12,33 @@
 
 @section('dashboard-content')
 
-    <div class="table-responsive">
+    {{-- Filter Restore Kantin --}}
+    <div id="restoreCanteenFilters"
+        class="d-flex flex-wrap align-items-center gap-2">
+
+        <select id="restoreCanteenLocation"
+            class="form-select form-select-sm"
+            style="width: 180px;">
+            <option value="">Semua Lokasi</option>
+
+            @foreach ($buildings as $building)
+                <option value="{{ $building->id }}">
+                    {{ $building->name }}
+                </option>
+            @endforeach
+        </select>
+
+        <button type="button"
+            id="resetRestoreCanteenFilters"
+            class="btn btn-outline-secondary btn-sm">
+            <i class="fa-solid fa-rotate-left me-1"></i>
+            Reset
+        </button>
+
+    </div>
+
+    {{-- Tabel Restore Kantin --}}
+    <div class="table-responsive" id="restoreCanteensTableContainer">
         {!! $dataTable->table([
             'class' => 'table table-hover align-middle mb-0',
         ]) !!}

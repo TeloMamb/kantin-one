@@ -12,7 +12,33 @@
 
 @section('dashboard-content')
 
-    <div class="table-responsive">
+    {{-- Filter Kantin Nonaktif --}}
+    <div id="inactiveCanteenFilters"
+        class="d-flex flex-wrap align-items-center gap-2">
+
+        <select id="inactiveCanteenLocation"
+            class="form-select form-select-sm"
+            style="width: 180px;">
+            <option value="">Semua Lokasi</option>
+
+            @foreach ($buildings as $building)
+                <option value="{{ $building->id }}">
+                    {{ $building->name }}
+                </option>
+            @endforeach
+        </select>
+
+        <button type="button"
+            id="resetInactiveCanteenFilters"
+            class="btn btn-outline-secondary btn-sm">
+            <i class="fa-solid fa-rotate-left me-1"></i>
+            Reset
+        </button>
+
+    </div>
+
+    {{-- Tabel Kantin Nonaktif --}}
+    <div class="table-responsive" id="inactiveCanteensTableContainer">
         {!! $dataTable->table([
             'class' => 'table table-hover align-middle mb-0',
         ]) !!}
@@ -27,5 +53,6 @@
 @endsection
 
 @push('scripts')
+    @vite('resources/js/pages/canteens/inactive.js')
     {!! $dataTable->scripts() !!}
 @endpush

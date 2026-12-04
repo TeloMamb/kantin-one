@@ -21,16 +21,17 @@ export default defineConfig({
                 // 'resources/js/customer/order-tracking.js',
                 // 'resources/js/customer/products-order.js',
                 // 'resources/js/customer/tenant-order.js',
-                
-                // Tenant
-                'resources/js/pages/tenants/tenants.js',
 
                 // Canteens
-                // 'resources/js/pages/tenants/canteens.js',
+                'resources/js/pages/canteens/canteens.js',
+                'resources/js/pages/canteens/restore.js',
+                'resources/js/pages/canteens/location.js',
+                'resources/js/pages/canteens/inactive.js',
 
                 // Buildings
                 'resources/js/pages/buildings/buildings.js',
                 'resources/js/pages/buildings/floors.js',
+                'resources/js/pages/buildings/crud.js',
 
                 // Tables
                 'resources/js/pages/tables/tables.js',

@@ -1,3 +1,4 @@
+
 @extends('layouts.dashboard')
 
 @section('page-title', 'Master Kantin')
@@ -10,6 +11,41 @@
 @endsection
 
 @section('dashboard-content')
+
+    {{-- Filter Master Kantin --}}
+    <div id="canteenFilters" class="d-flex flex-wrap align-items-center gap-2">
+
+        {{-- Filter Lokasi --}}
+        <select id="canteenLocation"
+            class="form-select form-select-sm"
+            style="width: 180px;">
+            <option value="">Semua Lokasi</option>
+
+            @foreach ($buildings as $building)
+                <option value="{{ $building->id }}">
+                    {{ $building->name }}
+                </option>
+            @endforeach
+        </select>
+
+        {{-- Filter Status --}}
+        <select id="canteenStatus"
+            class="form-select form-select-sm"
+            style="width: 145px;">
+            <option value="">Semua Status</option>
+            <option value="1">Aktif</option>
+            <option value="0">Nonaktif</option>
+        </select>
+
+        {{-- Reset Filter --}}
+        <button type="button"
+            id="resetCanteenFilters"
+            class="btn btn-outline-secondary btn-sm">
+            <i class="fa-solid fa-rotate-left me-1"></i>
+            Reset
+        </button>
+
+    </div>
 
     {{-- Tabel Kantin --}}
     <div class="table-responsive" id="canteensTableContainer">

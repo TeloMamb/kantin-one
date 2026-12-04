@@ -1,3 +1,4 @@
+
 @extends('layouts.dashboard')
 
 @section('page-title', 'Tambah Kantin')
@@ -70,6 +71,63 @@
                             @enderror
                         </div>
 
+                        {{-- Lokasi Kantin --}}
+                        <div class="col-md-6">
+                            <label for="building_id" class="form-label">
+                                Gedung
+                            </label>
+
+                            <select name="building_id"
+                                    id="building_id"
+                                    class="form-select @error('building_id') is-invalid @enderror">
+                                <option value="">-- Tanpa Gedung --</option>
+
+                                @foreach ($buildings as $building)
+                                    <option value="{{ $building->id }}"
+                                        @selected(old('building_id') == $building->id)>
+                                        {{ $building->name }}
+                                    </option>
+                                @endforeach
+                            </select>
+
+                            @error('building_id')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="floor_id" class="form-label">
+                                Lantai
+                            </label>
+
+                            <select name="floor_id"
+                                    id="floor_id"
+                                    class="form-select @error('floor_id') is-invalid @enderror"
+                                    @disabled(!old('building_id'))>
+                                <option value="">-- Tanpa Lantai --</option>
+
+                                @foreach ($floors as $floor)
+                                    <option value="{{ $floor->id }}"
+                                            data-building-id="{{ $floor->building_id }}"
+                                            @selected(old('floor_id') == $floor->id)>
+                                        {{ $floor->name }}
+                                    </option>
+                                @endforeach
+                            </select>
+
+                            @error('floor_id')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+
+                        <div class="col-12">
+                            <small class="text-muted">
+                                Lokasi Gedung dan Lantai bersifat opsional.
+                                Anda dapat menentukan atau memperbarui lokasi
+                                kantin di kemudian hari.
+                            </small>
+                        </div>
+
                         <div class="col-12">
                             <label for="description" class="form-label">
                                 Deskripsi
@@ -107,4 +165,6 @@
 
 @endsection
 
-@vite('resources/js/pages/canteens/canteens.js')
+@push('scripts')
+    @vite('resources/js/pages/canteens/location.js')
+@endpush

@@ -17,6 +17,16 @@ class CanteensDataTable extends DataTable
             ->addIndexColumn()
             ->editColumn('code', fn ($canteen) => $canteen->code)
             ->editColumn('name', fn ($canteen) => $canteen->name)
+            ->addColumn('location', function ($canteen) {
+                if (! $canteen->building) {
+                    return '-';
+                }
+
+                return $canteen->building->name
+                    . ($canteen->floor
+                        ? ' (' . $canteen->floor->name . ')'
+                        : '');
+            })
             ->editColumn('description', fn ($canteen) => $canteen->description ?: '-')
             ->addColumn('status_label', function ($canteen) {
                 return $canteen->is_active
@@ -33,13 +43,26 @@ class CanteensDataTable extends DataTable
                     compact('canteen')
                 )->render();
             })
+            ->filter(function ($query) {
+                // Filter Status
+                if (request()->filled('status')) {
+                    $query->where('is_active', request('status'));
+                }
+
+                // Filter Lokasi Gedung
+                if (request()->filled('building_id')) {
+                    $query->where('building_id', request('building_id'));
+                }
+            })
             ->rawColumns(['status_label', 'action'])
             ->setRowId('id');
     }
 
     public function query(Canteen $model): QueryBuilder
     {
-        return $model->newQuery()->latest();
+        return $model->newQuery()
+            ->with(['building', 'floor'])
+            ->latest();
     }
 
     public function html(): HtmlBuilder
@@ -52,6 +75,10 @@ class CanteensDataTable extends DataTable
                 'headers' => [
                     'X-CSRF-TOKEN' => csrf_token(),
                 ],
+                'data' => 'function(data) {
+                    data.building_id = document.querySelector("#canteenLocation")?.value ?? "";
+                    data.status = document.querySelector("#canteenStatus")?.value ?? "";
+                }',
             ])
             ->orderBy(1)
             ->pageLength(10)
@@ -62,7 +89,7 @@ class CanteensDataTable extends DataTable
                 'autoWidth' => false,
                 'language' => [
                     'search' => 'Cari:',
-                    'searchPlaceholder' => 'Kode atau nama kantin...',
+                    'searchPlaceholder' => 'Cari kode atau nama kantin...',
                     'lengthMenu' => 'Tampilkan _MENU_ data',
                     'info' => 'Menampilkan _START_–_END_ dari _TOTAL_ kantin',
                     'infoEmpty' => 'Tidak ada data',
@@ -96,6 +123,11 @@ class CanteensDataTable extends DataTable
             Column::make('name')
                 ->title('Nama Kantin'),
 
+            Column::computed('location')
+                ->title('Lokasi')
+                ->searchable(false)
+                ->orderable(false),
+
             Column::make('description')
                 ->title('Deskripsi'),
 
@@ -117,6 +149,6 @@ class CanteensDataTable extends DataTable
 
     protected function filename(): string
     {
-        return 'Canteens_'.date('YmdHis');
+        return 'Canteens_' . date('YmdHis');
     }
 }
