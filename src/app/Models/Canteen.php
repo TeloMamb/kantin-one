@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'building_id',
@@ -35,5 +36,11 @@ class Canteen extends Model
     public function floor(): BelongsTo
     {
         return $this->belongsTo(Floor::class)->withTrashed();
+    }
+
+    public function relocations(): HasMany
+    {
+        return $this->hasMany(CanteenRelocation::class)
+            ->latest();
     }
 }

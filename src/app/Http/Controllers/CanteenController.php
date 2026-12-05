@@ -12,6 +12,10 @@ use Illuminate\Support\Facades\Auth;
 use App\Models\Building;
 use App\Models\Floor;
 use Illuminate\Validation\Rule;
+use App\Models\CanteenRelocation;
+use Illuminate\Support\Facades\DB;
+use App\DataTables\CanteenRelocationsDataTable;
+use Yajra\DataTables\Facades\DataTables;
 
 class CanteenController extends Controller
 {
@@ -152,6 +156,145 @@ class CanteenController extends Controller
         session()->put('canteens.selected_canteen_id', $canteen->id);
 
         return redirect()->route('canteens.edit');
+    }
+
+    public function selectRelocation(Request $request)
+    {
+        $this->ensureAdministrator();
+
+        $canteen = $this->selectCanteen($request);
+
+        abort_unless($canteen->is_active, 404);
+
+        session()->put('canteens.selected_canteen_id', $canteen->id);
+
+        return redirect()->route('canteens.relocation');
+    }
+
+    public function relocation()
+    {
+        $this->ensureAdministrator();
+
+        $canteen = $this->selectedCanteen();
+
+        abort_unless($canteen->is_active, 404);
+
+        $buildings = Building::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
+        $floors = Floor::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
+        return view('canteens.relocation', compact(
+            'canteen',
+            'buildings',
+            'floors'
+        ));
+    }
+
+    public function relocationHistory(CanteenRelocationsDataTable $dataTable)
+    {
+        $this->ensureAdministrator();
+
+        return $dataTable->render('canteens.relocation-history');
+    }
+
+    public function relocationHistorySearch(CanteenRelocationsDataTable $dataTable)
+    {
+        $this->ensureAdministrator();
+
+        return $dataTable->ajax();
+    }
+    
+    public function updateRelocation(Request $request)
+    {
+        $this->ensureAdministrator();
+
+        $canteen = $this->selectedCanteen();
+
+        abort_unless($canteen->is_active, 404);
+
+        $validated = $request->validate([
+            'building_id' => [
+                'required',
+                'uuid',
+                Rule::exists('buildings', 'id')
+                    ->where('is_active', true)
+                    ->whereNull('deleted_at'),
+            ],
+
+            'floor_id' => [
+                'required',
+                'uuid',
+                Rule::exists('floors', 'id')
+                    ->where('building_id', $request->input('building_id'))
+                    ->where('is_active', true)
+                    ->whereNull('deleted_at'),
+            ],
+        ]);
+
+        // Pastikan lokasi tujuan berbeda dari lokasi saat ini.
+        if (
+            $canteen->building_id === $validated['building_id']
+            && $canteen->floor_id === $validated['floor_id']
+        ) {
+            return back()
+                ->withInput()
+                ->withErrors([
+                    'building_id' => 'Lokasi tujuan sama dengan lokasi kantin saat ini.',
+                ]);
+        }
+
+        $oldBuilding = $canteen->building;
+        $oldFloor = $canteen->floor;
+
+        $newBuilding = Building::findOrFail($validated['building_id']);
+        $newFloor = Floor::findOrFail($validated['floor_id']);
+
+        /** @var User|null $user */
+        $user = Auth::user();
+
+        DB::transaction(function () use (
+            $canteen,
+            $oldBuilding,
+            $oldFloor,
+            $newBuilding,
+            $newFloor,
+            $validated,
+            $user
+        ) {
+            CanteenRelocation::create([
+                'canteen_id' => $canteen->id,
+                'canteen_code' => $canteen->code,
+                'canteen_name' => $canteen->name,
+
+                'old_building_id' => $oldBuilding?->id,
+                'old_building_name' => $oldBuilding?->name,
+                'old_floor_id' => $oldFloor?->id,
+                'old_floor_name' => $oldFloor?->name,
+
+                'new_building_id' => $newBuilding->id,
+                'new_building_name' => $newBuilding->name,
+                'new_floor_id' => $newFloor->id,
+                'new_floor_name' => $newFloor->name,
+
+                'relocated_by' => $user?->id,
+                'relocated_by_name' => $user?->name ?? 'Tidak diketahui',
+            ]);
+
+            $canteen->update([
+                'building_id' => $validated['building_id'],
+                'floor_id' => $validated['floor_id'],
+            ]);
+        });
+
+        return redirect()
+            ->route('canteens.show')
+            ->with('success', 'Lokasi kantin berhasil direlokasi.');
     }
     
     public function edit()

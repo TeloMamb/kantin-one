@@ -22,10 +22,30 @@ class CanteensRestoreDataTable extends DataTable
                     return '-';
                 }
 
-                return $canteen->building->name
-                    . ($canteen->floor
-                        ? ' (' . $canteen->floor->name . ')'
-                        : '');
+                $building = $canteen->building;
+                $floor = $canteen->floor;
+
+                $buildingLabel = $building->name;
+
+                if ($building->trashed()) {
+                    $buildingLabel .= ' <span class="badge bg-danger">Tidak dapat digunakan</span>';
+                } elseif (! $building->is_active) {
+                    $buildingLabel .= ' <span class="badge bg-secondary">Nonaktif</span>';
+                }
+
+                if (! $floor) {
+                    return $buildingLabel;
+                }
+
+                $floorLabel = $floor->name;
+
+                if ($floor->trashed()) {
+                    $floorLabel .= ' <span class="badge bg-danger">Tidak dapat digunakan</span>';
+                } elseif (! $floor->is_active) {
+                    $floorLabel .= ' <span class="badge bg-secondary">Nonaktif</span>';
+                }
+
+                return $buildingLabel . ' (' . $floorLabel . ')';
             })
             ->editColumn('description', fn ($canteen) => $canteen->description ?: '-')
             ->editColumn('deleted_at', function ($canteen) {
@@ -44,7 +64,7 @@ class CanteensRestoreDataTable extends DataTable
                     $query->where('building_id', request('building_id'));
                 }
             }, true)
-            ->rawColumns(['action'])
+            ->rawColumns(['location', 'action'])
             ->setRowId('id');
     }
 

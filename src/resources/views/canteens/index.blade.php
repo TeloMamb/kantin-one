@@ -5,6 +5,11 @@
 @section('page-description', 'Kelola data kantin yang tersedia di Kantin.ONE.')
 
 @section('page-actions')
+    <a href="{{ route('canteens.relocation-history') }}"
+        class="btn btn-outline-info">
+        <i class="fas fa-history me-1"></i> Riwayat Relokasi
+    </a>
+
     <a href="{{ route('canteens.create') }}" class="btn btn-primary">
         <i class="fas fa-plus me-1"></i> Tambah Kantin
     </a>

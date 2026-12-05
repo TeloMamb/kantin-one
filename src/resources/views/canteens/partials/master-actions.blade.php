@@ -24,6 +24,18 @@
         </button>
     </form>
 
+    {{-- Relokasi Kantin --}}
+    <form action="{{ route('canteens.select-relocation') }}" method="POST">
+        @csrf
+        <input type="hidden" name="canteen_id" value="{{ $canteen->id }}">
+
+        <button type="submit"
+            class="btn btn-sm btn-outline-primary"
+            title="Relokasi Kantin">
+            <i class="fas fa-map-marker-alt"></i>
+        </button>
+    </form>
+
     {{-- Ubah Status Kantin --}}
     <form action="{{ route('canteens.toggle-status') }}"
         method="POST"
