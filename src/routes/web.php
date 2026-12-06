@@ -300,12 +300,22 @@ Route::middleware(['auth', 'auth.session', 'prevent.back', 'role:administrator']
         ->name('canteens.update');
 
     /* Relokasi */
+    /* Halaman Pemilihan Kantin */
+    Route::get('/canteens/relocation', [CanteenController::class, 'relocationIndex'])
+        ->name('canteens.relocation.index');
+
+    /* Memilih Kantin */
     Route::post('/canteens/relocation', [CanteenController::class, 'selectRelocation'])
         ->name('canteens.select-relocation');
 
-    Route::get('/canteens/relocation', [CanteenController::class, 'relocation'])
+    Route::post('/canteens/relocation/search', [CanteenController::class, 'relocationSelectionSearch'])
+        ->name('canteens.relocation.search');
+
+    /* Formulir Relokasi */
+    Route::get('/canteens/relocation/form', [CanteenController::class, 'relocation'])
         ->name('canteens.relocation');
 
+    /* Simpan Relokasi */
     Route::put('/canteens/relocation', [CanteenController::class, 'updateRelocation'])
         ->name('canteens.update-relocation');
 

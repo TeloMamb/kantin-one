@@ -5,8 +5,8 @@
 @section('page-description', 'Pindahkan lokasi kantin ke Gedung dan Lantai yang baru.')
 
 @section('page-actions')
-    <a href="{{ route('canteens.show') }}" class="btn btn-outline-secondary">
-        <i class="fas fa-arrow-left me-1"></i> Kembali
+    <a href="{{ route('canteens.relocation.index') }}" class="btn btn-outline-secondary">
+        <i class="fas fa-arrow-left me-1"></i> Kembali ke Daftar Kantin
     </a>
 @endsection
 

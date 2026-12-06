@@ -13,6 +13,11 @@
     <a href="{{ route('canteens.create') }}" class="btn btn-primary">
         <i class="fas fa-plus me-1"></i> Tambah Kantin
     </a>
+
+    <a href="{{ route('canteens.relocation.index') }}"
+        class="btn btn-outline-primary">
+        <i class="fas fa-map-marker-alt me-1"></i> Relokasi Kantin
+    </a>
 @endsection
 
 @section('dashboard-content')

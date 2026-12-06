@@ -16,6 +16,7 @@ use App\Models\CanteenRelocation;
 use Illuminate\Support\Facades\DB;
 use App\DataTables\CanteenRelocationsDataTable;
 use Yajra\DataTables\Facades\DataTables;
+use App\DataTables\CanteenRelocationSelectionDataTable;
 
 class CanteenController extends Controller
 {
@@ -156,6 +157,20 @@ class CanteenController extends Controller
         session()->put('canteens.selected_canteen_id', $canteen->id);
 
         return redirect()->route('canteens.edit');
+    }
+
+    public function relocationIndex(CanteenRelocationSelectionDataTable $dataTable)
+    {
+        $this->ensureAdministrator();
+
+        return $dataTable->render('canteens.relocation-index');
+    }
+
+    public function relocationSelectionSearch(CanteenRelocationSelectionDataTable $dataTable)
+    {
+        $this->ensureAdministrator();
+
+        return $dataTable->ajax();
     }
 
     public function selectRelocation(Request $request)

@@ -16,7 +16,6 @@
                     'icon' => 'fa-solid fa-house-user',
                     'active' => [
                         'users*',
-                        'activity-logs*',
                     ],
                     'submenu' => [
                         [
@@ -43,24 +42,24 @@
                             'url' => route('users.reset-password-user'),
                             'active' => ['users/reset_password_user'],
                         ],
-                        [
-                            'label' => 'Histori Akun',
-                            'icon' => 'fa-solid fa-clock-rotate-left',
-                            'url' => route('activity-logs.index'),
-                            'active' => ['activity-logs'],
-                        ],
                     ],
                 ],
                 [
                     'label' => 'Manajemen Kantin Utama',
                     'id' => 'management-canteen',
                     'icon' => 'fa-solid fa-landmark',
-                    'active' => [
-                        'buildings*',
-                        'floors*',
-                        'canteens*',
-                        'tables*',
-                    ],
+                    'active' => request()->is('canteens/relocation-history')
+                        ? [
+                            'buildings*',
+                            'floors*',
+                            'tables*',
+                        ]
+                        : [
+                            'buildings*',
+                            'floors*',
+                            'canteens*',
+                            'tables*',
+                        ],
                     'submenu' => [
                         [
                             'label' => 'Gedung/Lahan',
@@ -104,13 +103,29 @@
                             'label' => 'Kantin',
                             'id' => 'submenu-canteens',
                             'icon' => 'fa-solid fa-shop',
-                            'active' => ['canteens*'],
+                            'active' => [
+                                'canteens',
+                                'canteens/create',
+                                'canteens/inactive',
+                                'canteens/restore',
+                                'canteens/relocation',
+                                'canteens/relocation/form',
+                            ],
                             'submenu' => [
                                 [
                                     'label' => 'Master Kantin',
                                     'icon' => 'fa-solid fa-list',
                                     'url' => route('canteens.index'),
                                     'active' => ['canteens'],
+                                ],
+                                [
+                                    'label' => 'Relokasi Kantin',
+                                    'icon' => 'fa-solid fa-map-marker-alt',
+                                    'url' => route('canteens.relocation.index'),
+                                    'active' => [
+                                        'canteens/relocation',
+                                        'canteens/relocation/form',
+                                    ],
                                 ],
                                 [
                                     'label' => 'Tambah Kantin',
@@ -352,6 +367,29 @@
                                     'active' => [''],
                                 ],
                             ],
+                        ],
+                    ],
+                ],
+                [
+                    'label' => 'Histori Sistem',
+                    'id' => 'history-system',
+                    'icon' => 'fa-solid fa-timeline',
+                    'active' => [
+                        'users/activity-logs',
+                        'canteens/relocation-history',
+                    ],
+                    'submenu' => [
+                        [
+                            'label' => 'Histori Akun',
+                            'icon' => 'fa-solid fa-clock-rotate-left',
+                            'url' => route('activity-logs.index'),
+                            'active' => ['activity-logs'],
+                        ],
+                        [
+                            'label' => 'Histori Kantin',
+                            'icon' => 'fa-solid fa-clock-rotate-left',
+                            'url' => route('canteens.relocation-history'),
+                            'active' => ['canteens/relocation-history'],
                         ],
                     ],
                 ],
