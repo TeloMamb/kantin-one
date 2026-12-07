@@ -9,6 +9,7 @@ use App\Models\Floor;
 use App\Models\Table;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use App\DataTables\TableInactiveDataTable;
 
 class TableController extends Controller
 {
@@ -43,20 +44,6 @@ class TableController extends Controller
     /* Helper */
     /* -------------------------------------------------------------------------- */
 
-    private function generateTableCode(): string
-    {
-        do {
-            $code = 'TB-'.str_pad(
-                (string) random_int(0, 999999),
-                6,
-                '0',
-                STR_PAD_LEFT
-            );
-        } while (Table::withTrashed()->where('code', $code)->exists());
-
-        return $code;
-    }
-
     private function generateQrToken(): string
     {
         do {
@@ -85,7 +72,19 @@ class TableController extends Controller
 
         abort_unless($tableId, 404, 'Meja belum dipilih.');
 
-        return Table::query()->findOrFail($tableId);
+        return Table::query()
+            ->with([
+                'canteen',
+                'floor' => function ($query) {
+                    $query->withTrashed()
+                        ->with([
+                            'building' => function ($query) {
+                                $query->withTrashed();
+                            },
+                        ]);
+                },
+            ])
+            ->findOrFail($tableId);
     }
 
     /* -------------------------------------------------------------------------- */
@@ -99,6 +98,13 @@ class TableController extends Controller
         return $dataTable->render('tables.index');
     }
 
+    public function inactive(TableInactiveDataTable $dataTable)
+    {
+        $this->ensureAdministrator();
+
+        return $dataTable->render('tables.inactive');
+    }
+
     /* -------------------------------------------------------------------------- */
     /* Create Table */
     /* -------------------------------------------------------------------------- */
@@ -109,20 +115,18 @@ class TableController extends Controller
 
         $canteens = Canteen::query()
             ->where('is_active', true)
+            ->whereHas('building', function ($query) {
+                $query->where('is_active', true);
+            })
+            ->whereHas('floor', function ($query) {
+                $query->where('is_active', true);
+            })
             ->orderBy('name')
             ->get();
 
-        $buildings = Building::query()
-            ->where('is_active', true)
-            ->orderBy('name')
-            ->get();
-
-        return view('tables.create', compact(
-            'canteens',
-            'buildings'
-        ));
+        return view('tables.create', compact('canteens'));
     }
-
+    
     public function store(Request $request)
     {
         $this->ensureAdministrator();
@@ -132,16 +136,6 @@ class TableController extends Controller
                 'required',
                 'uuid',
                 'exists:canteens,id',
-            ],
-            'building_id' => [
-                'required',
-                'uuid',
-                'exists:buildings,id',
-            ],
-            'floor_id' => [
-                'required',
-                'uuid',
-                'exists:floors,id',
             ],
             'name' => [
                 'required',
@@ -154,79 +148,59 @@ class TableController extends Controller
                 'min:1',
                 'max:32767',
             ],
-            'location' => [
-                'nullable',
-                'string',
-                'max:100',
-            ],
         ]);
 
         DB::transaction(function () use ($validated) {
+            // Kunci Kantin untuk menjaga penomoran meja.
             $canteen = Canteen::query()
                 ->whereKey($validated['canteen_id'])
-                ->where('is_active', true)
-                ->firstOrFail();
-
-            $building = Building::query()
-                ->whereKey($validated['building_id'])
-                ->where('is_active', true)
-                ->firstOrFail();
-
-            // Kunci data lantai untuk mencegah
-            // nomor meja ganda pada proses bersamaan.
-            $floor = Floor::query()
-                ->whereKey($validated['floor_id'])
                 ->where('is_active', true)
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            // Pastikan lantai benar-benar milik gedung pilihan.
-            abort_unless(
-                $floor->building_id === $building->id,
-                422,
-                'Lantai tidak sesuai dengan gedung yang dipilih.'
-            );
+            // Ambil Gedung berdasarkan lokasi Kantin.
+            $building = Building::query()
+                ->whereKey($canteen->building_id)
+                ->where('is_active', true)
+                ->firstOrFail();
 
-            // Format dasar kode meja.
-            $prefix = $canteen->code
-                .'-'.$building->code
-                .'-'.$floor->code
-                .'-';
+            // Ambil Lantai berdasarkan lokasi Kantin.
+            $floor = Floor::query()
+                ->whereKey($canteen->floor_id)
+                ->where('building_id', $building->id)
+                ->where('is_active', true)
+                ->firstOrFail();
 
-            // Periksa seluruh meja, termasuk yang sudah dihapus.
-            $existingCodes = Table::withTrashed()
-                ->where('code', 'like', $prefix.'%')
-                ->pluck('code');
+            // Ambil nomor meja terakhir, termasuk data terhapus.
+            $existingNumbers = Table::withTrashed()
+                ->where('canteen_id', $canteen->id)
+                ->pluck('table_number');
 
             $lastNumber = 0;
 
-            foreach ($existingCodes as $existingCode) {
-                $suffix = substr($existingCode, strlen($prefix));
-
-                if (ctype_digit($suffix)) {
-                    $lastNumber = max($lastNumber, (int) $suffix);
+            foreach ($existingNumbers as $existingNumber) {
+                if (preg_match('/^TB(\d+)$/', $existingNumber, $matches)) {
+                    $lastNumber = max(
+                        $lastNumber,
+                        (int) $matches[1]
+                    );
                 }
             }
 
-            $nextNumber = $lastNumber + 1;
-
-            $tableNumber = str_pad(
-                (string) $nextNumber,
-                2,
+            // Buat nomor meja berikutnya.
+            $tableNumber = 'TB'.str_pad(
+                (string) ($lastNumber + 1),
+                3,
                 '0',
                 STR_PAD_LEFT
             );
-
-            $code = $prefix.$tableNumber;
 
             $table = new Table([
                 'canteen_id' => $canteen->id,
                 'floor_id' => $floor->id,
                 'table_number' => $tableNumber,
-                'code' => $code,
                 'name' => $validated['name'],
                 'capacity' => $validated['capacity'],
-                'location' => $validated['location'] ?? null,
                 'is_active' => true,
             ]);
 
@@ -276,7 +250,11 @@ class TableController extends Controller
     {
         $this->ensureAdministrator();
 
-        $table = $this->selectedTable();
+        $table = $this->selectedTable()
+            ->load([
+                'canteen',
+                'floor.building',
+            ]);
 
         return view('tables.show', compact('table'));
     }
@@ -323,17 +301,11 @@ class TableController extends Controller
                 'min:1',
                 'max:32767',
             ],
-            'location' => [
-                'nullable',
-                'string',
-                'max:100',
-            ],
         ]);
 
         $table->update([
             'name' => $validated['name'],
             'capacity' => $validated['capacity'],
-            'location' => $validated['location'] ?? null,
         ]);
 
         return redirect()
@@ -355,6 +327,32 @@ class TableController extends Controller
 
         $table = Table::query()
             ->findOrFail($validated['table_id']);
+
+        // Jika meja sedang nonaktif dan akan diaktifkan,
+        // periksa ketersediaan lokasi terlebih dahulu.
+        if (! $table->is_active) {
+            $canteenIsAvailable = Canteen::query()
+                ->whereKey($table->canteen_id)
+                ->where('is_active', true)
+                ->exists();
+
+            $floorIsAvailable = Floor::query()
+                ->whereKey($table->floor_id)
+                ->where('is_active', true)
+                ->whereHas('building', function ($query) {
+                    $query->where('is_active', true);
+                })
+                ->exists();
+
+            if (! $canteenIsAvailable || ! $floorIsAvailable) {
+                return redirect()
+                    ->back()
+                    ->with(
+                        'error',
+                        'Meja tidak dapat diaktifkan karena Kantin, Gedung, atau Lantai tidak aktif atau sudah dihapus.'
+                    );
+            }
+        }
 
         $table->update([
             'is_active' => ! $table->is_active,
@@ -409,8 +407,7 @@ class TableController extends Controller
                 $search = request('search');
 
                 $query->where(function ($q) use ($search) {
-                    $q->where('code', 'ILIKE', "%{$search}%")
-                        ->orWhere('table_number', 'ILIKE', "%{$search}%")
+                    $q->where('table_number', 'ILIKE', "%{$search}%")
                         ->orWhere('name', 'ILIKE', "%{$search}%");
                 });
             })
@@ -449,6 +446,19 @@ class TableController extends Controller
 
         $table = Table::onlyTrashed()
             ->findOrFail($validated['table_id']);
+
+        $hasOrders = DB::table('orders')
+            ->where('table_id', $table->id)
+            ->exists();
+
+        if ($hasOrders) {
+            return redirect()
+                ->route('tables.trash')
+                ->with(
+                    'error',
+                    'Meja tidak dapat dihapus permanen karena sudah memiliki riwayat pesanan.'
+                );
+        }
 
         $table->forceDelete();
 

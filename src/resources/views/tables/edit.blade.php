@@ -33,20 +33,6 @@
                     @method('PUT')
 
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Kode Meja</label>
-                        <input
-                            type="text"
-                            class="form-control bg-light"
-                            value="{{ $table->code }}"
-                            readonly
-                        >
-                        <small class="text-muted">
-                            Kode meja dibuat otomatis oleh sistem.
-                        </small>
-                    </div>
-
-
-                    <div class="mb-3">
                         <label class="form-label fw-semibold">Nomor Meja</label>
                         <input
                             type="text"
@@ -55,11 +41,10 @@
                             readonly
                         >
                         <small class="text-muted">
-                            Nomor meja dibuat otomatis dan tidak dapat diubah.
+                            Nomor meja dibuat otomatis berdasarkan Kantin dan tidak dapat diubah.
                         </small>
                     </div>
 
-                    
                     <div class="mb-3">
                         <label for="name" class="form-label fw-semibold">
                             Nama Meja <span class="text-danger">*</span>
@@ -109,26 +94,6 @@
                         </div>
                     </div>
 
-                    <div class="mb-4">
-                        <label for="location" class="form-label fw-semibold">
-                            Lokasi
-                        </label>
-
-                        <input
-                            type="text"
-                            name="location"
-                            id="location"
-                            class="form-control @error('location') is-invalid @enderror"
-                            value="{{ old('location', $table->location) }}"
-                            maxlength="100"
-                            placeholder="Contoh: Area A"
-                        >
-
-                        @error('location')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-
                     <div class="d-flex justify-content-end gap-2">
                         <a href="{{ route('tables.index') }}"
                             class="btn btn-light">
@@ -156,8 +121,8 @@
                 </h6>
 
                 <p class="text-muted small">
-                    Perubahan informasi meja tidak akan mengubah kode
-                    identitas maupun QR Token yang sudah dibuat.
+                    Perubahan informasi meja tidak akan mengubah nomor meja
+                    maupun QR Token yang sudah dibuat.
                 </p>
 
                 <hr>

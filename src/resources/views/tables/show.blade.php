@@ -39,14 +39,52 @@
                 <div class="row g-4">
 
                     <div class="col-md-6">
-                        <small class="text-muted">Kode Meja</small>
-                        <h5 class="fw-bold mt-1">{{ $table->code }}</h5>
-                    </div>
-
-                    <div class="col-md-6">
                         <small class="text-muted">Nomor Meja</small>
                         <h5 class="fw-bold mt-1">
                             <span class="badge bg-primary">{{ $table->table_number }}</span>
+                        </h5>
+                        <small class="text-muted">
+                            Nomor meja otomatis berdasarkan Kantin.
+                        </small>
+                    </div>
+                    <div class="col-md-6">
+                        <small class="text-muted">Kantin</small>
+                        <h5 class="fw-bold mt-1">
+                            {{ $table->canteen?->name ?? 'Tidak tersedia' }}
+                        </h5>
+                    </div>
+
+                    <div class="col-md-6">
+                        <small class="text-muted">Gedung</small>
+                        <h5 class="fw-bold mt-1">
+                            @if (!$table->floor?->building)
+                                Tidak tersedia
+                            @elseif ($table->floor->building->trashed())
+                                {{ $table->floor->building->name }}
+                                <span class="badge bg-danger">Dihapus</span>
+                            @elseif (!$table->floor->building->is_active)
+                                {{ $table->floor->building->name }}
+                                <span class="badge bg-secondary">Nonaktif</span>
+                            @else
+                                {{ $table->floor->building->name }}
+                            @endif
+                        </h5>
+                    </div>
+
+                    <div class="col-md-6">
+                        <small class="text-muted">Lantai</small>
+                        <h5 class="fw-bold mt-1">
+                            @if (!$table->floor)
+                                Tidak tersedia
+                            @elseif ($table->floor->trashed())
+                                {{ $table->floor->name }}
+                                <span class="badge bg-danger">Dihapus</span>
+                            @elseif (!$table->floor->is_active)
+                                {{ $table->floor->name }}
+                                <span class="badge bg-secondary">Nonaktif</span>
+                            @else
+                                {{ $table->floor->name }}
+                            @endif
                         </h5>
                     </div>
 
@@ -60,13 +98,6 @@
                         <h5 class="fw-bold mt-1">
                             <i class="fas fa-users text-primary me-1"></i>
                             {{ $table->capacity }} Orang
-                        </h5>
-                    </div>
-
-                    <div class="col-md-6">
-                        <small class="text-muted">Lokasi</small>
-                        <h5 class="fw-bold mt-1">
-                            {{ $table->location ?: 'Belum ditentukan' }}
                         </h5>
                     </div>
 

@@ -37,7 +37,7 @@
                     name="search"
                     class="form-control"
                     value="{{ request('search') }}"
-                    placeholder="Cari kode, nomor, atau nama meja..."
+                    placeholder="Cari nomor meja atau nama meja..."
                 >
 
                 <button class="btn btn-primary" type="submit">
@@ -58,11 +58,9 @@
                 <thead class="table-light">
                     <tr>
                         <th>#</th>
-                        <th>Kode</th>
                         <th>Nomor Meja</th>
                         <th>Nama Meja</th>
                         <th>Kapasitas</th>
-                        <th>Lokasi</th>
                         <th>Dihapus Pada</th>
                         <th class="text-center">Aksi</th>
                     </tr>
@@ -74,11 +72,6 @@
                             <td>{{ $tables->firstItem() + $loop->index }}</td>
 
                             <td>
-                                <span class="badge bg-dark">
-                                    {{ $table->code }}
-                                </span>
-                            </td>
-                            <td>
                                 <span class="badge bg-primary">
                                     {{ $table->table_number }}
                                 </span>
@@ -87,8 +80,6 @@
                             <td class="fw-semibold">{{ $table->name }}</td>
 
                             <td>{{ $table->capacity }} Orang</td>
-
-                            <td>{{ $table->location ?: '-' }}</td>
 
                             <td>
                                 {{ $table->deleted_at->format('d M Y, H:i') }}
@@ -131,7 +122,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="text-center py-5">
+                            <td colspan="6" class="text-center py-5">
                                 <i class="fas fa-trash-alt fa-3x text-muted mb-3"></i>
                                 <p class="text-muted mb-0">
                                     Recycle Bin masih kosong.

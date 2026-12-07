@@ -168,8 +168,8 @@
                                 [
                                     'label' => 'Meja Nonaktif',
                                     'icon' => 'fa-solid fa-ban',
-                                    'url' => '#',
-                                    'active' => [''],
+                                    'url' => route('tables.inactive'),
+                                    'active' => ['tables/inactive'],
                                 ],
                                 [
                                     'label' => 'Pemulihan Meja',
@@ -375,7 +375,7 @@
                     'id' => 'history-system',
                     'icon' => 'fa-solid fa-timeline',
                     'active' => [
-                        'users/activity-logs',
+                        'activity-logs',
                         'canteens/relocation-history',
                     ],
                     'submenu' => [

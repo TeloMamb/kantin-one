@@ -3,11 +3,9 @@
         <thead class="table-light">
             <tr>
                 <th>#</th>
-                <th>Kode</th>
                 <th>Nomor Meja</th>
                 <th>Nama Meja</th>
                 <th>Kapasitas</th>
-                <th>Lokasi</th>
                 <th>Status</th>
                 <th class="text-center">Aksi</th>
             </tr>
@@ -17,12 +15,6 @@
             @forelse ($tables as $table)
                 <tr>
                     <td>{{ $tables->firstItem() + $loop->index }}</td>
-
-                    <td>
-                        <span class="badge bg-dark">
-                            {{ $table->code }}
-                        </span>
-                    </td>
 
                     <td>
                         <span class="badge bg-primary">
@@ -37,10 +29,6 @@
                     <td>
                         <i class="fas fa-users text-muted me-1"></i>
                         {{ $table->capacity }} orang
-                    </td>
-
-                    <td>
-                        {{ $table->location ?: '-' }}
                     </td>
 
                     <td>
@@ -102,7 +90,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="8" class="text-center py-5">
+                    <td colspan="6" class="text-center py-5">
                         <i class="fas fa-table fa-3x text-muted mb-3"></i>
                         <p class="text-muted mb-0">Belum ada data meja.</p>
                     </td>

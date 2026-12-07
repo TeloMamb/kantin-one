@@ -50,10 +50,9 @@
                 <thead class="table-light">
                     <tr>
                         <th>#</th>
-                        <th>Kode Meja</th>
+                        <th>Nomor Meja</th>
                         <th>Nama Meja</th>
                         <th>Kapasitas</th>
-                        <th>Lokasi</th>
                         <th>Status</th>
                     </tr>
                 </thead>
@@ -65,7 +64,7 @@
 
                             <td>
                                 <span class="badge bg-dark">
-                                    {{ $table->code }}
+                                    {{ $table->table_number }}
                                 </span>
                             </td>
 
@@ -78,8 +77,6 @@
                                 {{ $table->capacity }} Orang
                             </td>
 
-                            <td>{{ $table->location ?: '-' }}</td>
-
                             <td>
                                 @if ($table->is_active)
                                     <span class="badge bg-success">Aktif</span>
@@ -90,7 +87,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="text-center py-5">
+                            <td colspan="5" class="text-center py-5">
                                 <i class="fas fa-table fa-3x text-muted mb-3"></i>
                                 <p class="text-muted mb-0">
                                     Belum ada data meja.

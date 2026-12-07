@@ -34,13 +34,6 @@ class TableManagementTest extends TestCase
 
     private function createMasterData(): array
     {
-        $canteen = Canteen::create([
-            'code' => 'FC',
-            'name' => 'Food Court',
-            'description' => 'Food Court Kampus',
-            'is_active' => true,
-        ]);
-
         $building = Building::create([
             'code' => 'GA',
             'name' => 'Gedung A',
@@ -56,6 +49,15 @@ class TableManagementTest extends TestCase
             'is_active' => true,
         ]);
 
+        $canteen = Canteen::create([
+            'code' => 'FC',
+            'name' => 'Food Court',
+            'description' => 'Food Court Kampus',
+            'building_id' => $building->id,
+            'floor_id' => $floor->id,
+            'is_active' => true,
+        ]);
+
         return [
             'canteen' => $canteen,
             'building' => $building,
@@ -65,12 +67,14 @@ class TableManagementTest extends TestCase
 
     private function createTable(): Table
     {
+        $master = $this->createMasterData();
+
         $table = new Table([
-            'table_number' => '01',
-            'code' => 'TB-123456',
+            'canteen_id' => $master['canteen']->id,
+            'floor_id' => $master['floor']->id,
+            'table_number' => 'TB001',
             'name' => 'Meja Test',
             'capacity' => 4,
-            'location' => 'Area A',
             'is_active' => true,
         ]);
 
@@ -93,15 +97,15 @@ class TableManagementTest extends TestCase
                 'floor_id' => $master['floor']->id,
                 'name' => 'Meja A1',
                 'capacity' => 6,
-                'location' => 'Area Utama',
             ])
-            ->assertRedirect();
+            ->assertRedirect(route('tables.index'));
 
         $table = Table::first();
 
         $this->assertNotNull($table);
-        $this->assertSame('01', $table->table_number);
-        $this->assertSame('FC-GA-L1-01', $table->code);
+        $this->assertSame($master['canteen']->id, $table->canteen_id);
+        $this->assertSame($master['floor']->id, $table->floor_id);
+        $this->assertSame('TB001', $table->table_number);
         $this->assertSame('Meja A1', $table->name);
         $this->assertSame(64, strlen($table->qr_token));
         $this->assertTrue($table->is_active);
@@ -120,11 +124,12 @@ class TableManagementTest extends TestCase
                 'name' => 'Meja B1',
                 'capacity' => 4,
             ])
-            ->assertRedirect();
+            ->assertRedirect(route('tables.index'));
 
         $this->assertDatabaseHas('tables', [
-            'table_number' => '01',
-            'code' => 'FC-GA-L1-01',
+            'canteen_id' => $master['canteen']->id,
+            'floor_id' => $master['floor']->id,
+            'table_number' => 'TB001',
             'name' => 'Meja B1',
             'capacity' => 4,
         ]);
@@ -144,7 +149,8 @@ class TableManagementTest extends TestCase
         $administrator = $this->createUser('administrator');
         $table = $this->createTable();
 
-        $originalCode = $table->code;
+        $originalCanteenId = $table->canteen_id;
+        $originalFloorId = $table->floor_id;
         $originalTableNumber = $table->table_number;
         $originalQrToken = $table->qr_token;
 
@@ -155,18 +161,17 @@ class TableManagementTest extends TestCase
             ->put(route('tables.update'), [
                 'name' => 'Meja Updated',
                 'capacity' => 8,
-                'location' => 'Area B',
             ])
             ->assertRedirect();
 
         $this->assertDatabaseHas('tables', [
             'id' => $table->id,
-            'name' => 'Meja Updated',
-            'code' => $originalCode,
+            'canteen_id' => $originalCanteenId,
+            'floor_id' => $originalFloorId,
             'table_number' => $originalTableNumber,
             'qr_token' => $originalQrToken,
+            'name' => 'Meja Updated',
             'capacity' => 8,
-            'location' => 'Area B',
         ]);
     }
 
@@ -235,8 +240,7 @@ class TableManagementTest extends TestCase
         $firstTable = new Table([
             'canteen_id' => $masterData['canteen']->id,
             'floor_id' => $masterData['floor']->id,
-            'table_number' => '01',
-            'code' => 'FC-GA-L1-01',
+            'table_number' => 'TB001',
             'name' => 'Meja A1',
             'capacity' => 4,
             'is_active' => true,
@@ -253,14 +257,13 @@ class TableManagementTest extends TestCase
             'floor_id' => $masterData['floor']->id,
             'name' => 'Meja A2',
             'capacity' => 6,
-            'location' => 'Area Utara',
         ]);
 
         $response->assertRedirect(route('tables.index'));
 
         $this->assertDatabaseHas('tables', [
-            'table_number' => '02',
-            'code' => 'FC-GA-L1-02',
+            'canteen_id' => $masterData['canteen']->id,
+            'table_number' => 'TB002',
             'name' => 'Meja A2',
         ]);
     }
@@ -274,6 +277,8 @@ class TableManagementTest extends TestCase
             'code' => 'KC',
             'name' => 'Kantin Central',
             'description' => 'Kantin Central Kampus',
+            'building_id' => $masterData['building']->id,
+            'floor_id' => $masterData['floor']->id,
             'is_active' => true,
         ]);
 
@@ -294,16 +299,21 @@ class TableManagementTest extends TestCase
         ])->assertRedirect(route('tables.index'));
 
         $this->assertDatabaseHas('tables', [
-            'table_number' => '01',
-            'code' => 'FC-GA-L1-01',
+            'canteen_id' => $masterData['canteen']->id,
+            'table_number' => 'TB001',
             'name' => 'Meja A1',
         ]);
 
         $this->assertDatabaseHas('tables', [
-            'table_number' => '01',
-            'code' => 'KC-GA-L1-01',
+            'canteen_id' => $anotherCanteen->id,
+            'table_number' => 'TB001',
             'name' => 'Meja B1',
         ]);
+
+        $this->assertSame(
+            2,
+            Table::query()->where('table_number', 'TB001')->count()
+        );
     }
 
     public function test_administrator_cannot_create_table_with_floor_from_another_building(): void
@@ -318,15 +328,25 @@ class TableManagementTest extends TestCase
             'is_active' => true,
         ]);
 
+        $anotherFloor = Floor::create([
+            'building_id' => $anotherBuilding->id,
+            'code' => 'L2',
+            'name' => 'Lantai 2',
+            'description' => 'Lantai Gedung B',
+            'is_active' => true,
+        ]);
+
+        $masterData['canteen']->update([
+            'floor_id' => $anotherFloor->id,
+        ]);
+
         $response = $this->actingAs($admin)->post(route('tables.store'), [
             'canteen_id' => $masterData['canteen']->id,
-            'building_id' => $anotherBuilding->id,
-            'floor_id' => $masterData['floor']->id,
             'name' => 'Meja A1',
             'capacity' => 4,
         ]);
 
-        $response->assertStatus(422);
+        $response->assertNotFound();
 
         $this->assertDatabaseCount('tables', 0);
     }

@@ -15,10 +15,8 @@ class Table extends Model
         'canteen_id',
         'floor_id',
         'table_number',
-        'code',
         'name',
         'capacity',
-        'location',
         'is_active',
     ];
 

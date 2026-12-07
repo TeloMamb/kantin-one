@@ -444,6 +444,13 @@ Route::middleware(['auth', 'auth.session', 'prevent.back', 'role:administrator']
     Route::get('/tables/detail', [TableController::class, 'show'])
         ->name('tables.show');
 
+    /* Inactive Tables */
+    Route::post('/tables/inactive/search', [TableController::class, 'inactive'])
+        ->name('tables.inactive.search');
+
+    Route::get('/tables/inactive', [TableController::class, 'inactive'])
+        ->name('tables.inactive');
+
     /* Edit */
     Route::post('/tables/edit', [TableController::class, 'selectEdit'])
         ->name('tables.select-edit');

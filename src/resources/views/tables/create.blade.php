@@ -57,57 +57,6 @@
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
                     </div>
-
-                    {{-- Gedung --}}
-                    <div class="mb-3">
-                        <label for="building_id" class="form-label fw-semibold">
-                            Gedung <span class="text-danger">*</span>
-                        </label>
-
-                        <select
-                            name="building_id"
-                            id="building_id"
-                            class="form-select @error('building_id') is-invalid @enderror"
-                            required
-                        >
-                            <option value="">Pilih Gedung</option>
-
-                            @foreach ($buildings as $building)
-                                <option
-                                    value="{{ $building->id }}"
-                                    {{ old('building_id') == $building->id ? 'selected' : '' }}
-                                >
-                                    {{ $building->name }} ({{ $building->code }})
-                                </option>
-                            @endforeach
-                        </select>
-
-                        @error('building_id')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-
-                    {{-- Lantai --}}
-                    <div class="mb-3">
-                        <label for="floor_id" class="form-label fw-semibold">
-                            Lantai <span class="text-danger">*</span>
-                        </label>
-
-                        <select
-                            name="floor_id"
-                            id="floor_id"
-                            class="form-select @error('floor_id') is-invalid @enderror"
-                            required
-                            disabled
-                        >
-                            <option value="">Pilih gedung terlebih dahulu</option>
-                        </select>
-
-                        @error('floor_id')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-
                     
                     {{-- Nama Meja --}}
                     <div class="mb-3">
@@ -135,67 +84,45 @@
                         </small>
                     </div>
 
-                    <div class="col-md-6">
-                        <label for="table_number" class="form-label">
-                            Nomor Meja
-                        </label>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="table_number" class="form-label fw-semibold">
+                                Nomor Meja
+                            </label>
 
-                        <input
-                            type="text"
-                            id="table_number"
-                            class="form-control"
-                            value="Otomatis"
-                            disabled
-                        >
+                            <input
+                                type="text"
+                                id="table_number"
+                                class="form-control"
+                                value="Dibuat otomatis"
+                                disabled
+                            >
 
-                        <small class="text-muted">
-                            Nomor meja akan dibuat otomatis oleh sistem.
-                        </small>
-                    </div>
+                            <small class="text-muted">
+                                Nomor meja dibuat otomatis berdasarkan Kantin.
+                            </small>
+                        </div>
 
-                    <div class="col-md-6">
-                        <label for="capacity" class="form-label">
-                            Kapasitas <span class="text-danger">*</span>
-                        </label>
+                        <div class="col-md-6 mb-3">
+                            <label for="capacity" class="form-label fw-semibold">
+                                Kapasitas <span class="text-danger">*</span>
+                            </label>
 
-                        <input
-                            type="number"
-                            name="capacity"
-                            id="capacity"
-                            class="form-control @error('capacity') is-invalid @enderror"
-                            value="{{ old('capacity', 4) }}"
-                            min="1"
-                            max="32767"
-                            required
-                        >
+                            <input
+                                type="number"
+                                name="capacity"
+                                id="capacity"
+                                class="form-control @error('capacity') is-invalid @enderror"
+                                value="{{ old('capacity', 4) }}"
+                                min="1"
+                                max="32767"
+                                required
+                            >
 
-                        @error('capacity')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-
-                    <div class="mb-4">
-                        <label for="location" class="form-label fw-semibold">
-                            Lokasi
-                        </label>
-
-                        <input
-                            type="text"
-                            name="location"
-                            id="location"
-                            class="form-control @error('location') is-invalid @enderror"
-                            value="{{ old('location') }}"
-                            placeholder="Contoh: Area A"
-                            maxlength="100"
-                        >
-
-                        @error('location')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-
-                        <small class="text-muted">
-                            Lokasi bersifat opsional.
-                        </small>
+                            @error('capacity')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
                     </div>
 
                     <div class="d-flex justify-content-end gap-2">
@@ -223,7 +150,7 @@
                 <h6 class="fw-bold">Informasi QR Meja</h6>
 
                 <p class="text-muted small mb-0">
-                    Kode meja dan QR Token akan dibuat secara otomatis
+                    Nomor meja dan QR Token akan dibuat secara otomatis
                     setelah meja berhasil disimpan. QR dapat digunakan
                     pelanggan untuk mengakses pemesanan berdasarkan meja.
                 </p>

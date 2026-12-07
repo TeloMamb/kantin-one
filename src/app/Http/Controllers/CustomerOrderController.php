@@ -290,6 +290,15 @@ class CustomerOrderController extends Controller
                     $table = Table::query()
                         ->where('id', $customerService['table_id'] ?? null)
                         ->where('is_active', true)
+                        ->whereHas('canteen', function ($query) {
+                            $query->where('is_active', true);
+                        })
+                        ->whereHas('floor', function ($query) {
+                            $query->where('is_active', true)
+                                ->whereHas('building', function ($building) {
+                                    $building->where('is_active', true);
+                                });
+                        })
                         ->lockForUpdate()
                         ->first();
 
@@ -405,7 +414,7 @@ class CustomerOrderController extends Controller
                     'user_id' => auth()->id(),
                     'service_type' => $serviceType,
                     'table_id' => $table?->id,
-                    'table_code' => $table?->code,
+                    'table_code' => $table?->table_number,
                     'table_name' => $table?->name,
                     'customer_name' => $validated['customer_name'],
                     'customer_phone' => $validated['customer_phone'],
@@ -1044,6 +1053,16 @@ class CustomerOrderController extends Controller
             $customerTable = Table::query()
                 ->where('id', $customerService['table_id'] ?? null)
                 ->where('is_active', true)
+                ->whereHas('canteen', function ($query) {
+                    $query->where('is_active', true);
+                })
+                ->whereHas('floor', function ($query) {
+                    $query->where('is_active', true)
+                        ->whereHas('building', function ($building) {
+                            $building->where('is_active', true);
+                        });
+                })
+                ->with(['canteen', 'floor.building'])
                 ->first();
 
             if (! $customerTable) {

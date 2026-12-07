@@ -1,0 +1,36 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+    {
+        Schema::table('tables', function (Blueprint $table) {
+            $table->dropIndex(['location']);
+        });
+
+        Schema::table('tables', function (Blueprint $table) {
+            $table->dropColumn('location');
+        });
+    }
+
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        Schema::table('tables', function (Blueprint $table) {
+            $table->string('location', 100)->nullable();
+        });
+
+        Schema::table('tables', function (Blueprint $table) {
+            $table->index('location');
+        });
+    }
+};

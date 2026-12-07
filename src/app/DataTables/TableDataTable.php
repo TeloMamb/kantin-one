@@ -22,9 +22,6 @@ class TableDataTable extends DataTable
                 ->width(50)
                 ->addClass('text-center'),
 
-            Column::make('code')
-                ->title('Kode'),
-
             Column::make('table_number')
                 ->title('Nomor Meja')
                 ->addClass('text-center'),
@@ -36,7 +33,7 @@ class TableDataTable extends DataTable
                 ->title('Kapasitas')
                 ->addClass('text-center'),
 
-            Column::make('location')
+            Column::make('canteen.name')
                 ->title('Lokasi'),
 
             Column::computed('status_label')
@@ -87,7 +84,7 @@ class TableDataTable extends DataTable
                 'autoWidth' => false,
                 'language' => [
                     'search' => 'Cari:',
-                    'searchPlaceholder' => 'Kode, nomor meja, nama, atau lokasi...',
+                    'searchPlaceholder' => 'Nomor meja, nama, atau kantin...',
                     'lengthMenu' => 'Tampilkan _MENU_ data',
                     'info' => 'Menampilkan _START_–_END_ dari _TOTAL_ meja',
                     'infoEmpty' => 'Tidak ada data',
@@ -116,13 +113,6 @@ class TableDataTable extends DataTable
             // Nomor urut
             ->addIndexColumn()
 
-            // Kode meja
-            ->editColumn('code', function (Table $table) {
-                return '<span class="badge bg-dark">'
-                    .e($table->code).
-                    '</span>';
-            })
-
             // Nomor meja
             ->editColumn('table_number', function (Table $table) {
                 return '<span class="badge bg-primary">'
@@ -141,11 +131,6 @@ class TableDataTable extends DataTable
             ->editColumn('capacity', function (Table $table) {
                 return '<i class="fas fa-users text-muted me-1"></i>'
                     .$table->capacity.' orang';
-            })
-
-            // Lokasi
-            ->editColumn('location', function (Table $table) {
-                return e($table->location ?: '-');
             })
 
             // Status
@@ -177,7 +162,6 @@ class TableDataTable extends DataTable
 
             // Kolom HTML
             ->rawColumns([
-                'code',
                 'table_number',
                 'name',
                 'capacity',
@@ -192,6 +176,10 @@ class TableDataTable extends DataTable
     public function query(Table $model): QueryBuilder
     {
         return $model->newQuery()
+            ->with([
+                'canteen',
+                'floor.building',
+            ])
 
             // Filter status
             ->when(
