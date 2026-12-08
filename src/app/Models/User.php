@@ -9,11 +9,12 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'username', 'password', 'role', 'is_active', 'is_protected'])]
+#[Fillable(['name', 'email', 'username', 'password', 'role'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -45,6 +46,15 @@ class User extends Authenticatable
         return in_array($this->role, ['super_admin', 'administrator'], true);
     }
 
+    private function ensureSuperAdmin(): void
+    {
+        abort_unless(
+            auth()->user()?->isSuperAdmin(),
+            403,
+            'Hanya Super Admin yang dapat mengakses halaman ini.'
+        );
+    }
+
     public function isCanteenManager(): bool
     {
         return $this->role === 'canteen_manager';
@@ -61,5 +71,15 @@ class User extends Authenticatable
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class);
+    }
+
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class);
+    }
+
+    public function tenantOrders(): HasMany
+    {
+        return $this->hasMany(TenantOrder::class);
     }
 }

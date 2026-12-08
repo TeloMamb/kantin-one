@@ -1,63 +1,101 @@
-body {
-    background: var(--page-bg);
-    color: var(--text-main);
+/* Custom Dashboard Sidebar Menu */
+/* ------------------------------------------------------------------------ */
+.list-group-item-action {
+    transition: all .2s ease;
 }
 
-.dashboard-wrapper {
-    min-height: 100vh;
+.list-group-item-action:hover {
+    background-color: var(--dashboard-primary) !important;
+    color: #ffffff !important;
 }
 
-.dashboard-main {
-    min-height: 100vh;
-    margin-left: var(--sidebar-width);
-    transition: margin-left .25s ease;
+.list-group-item-action.single-active {
+    background-color: var(--dashboard-secondary) !important;
+    color: #ffffff !important;
 }
 
-
-/* PAGE CONTENT */
-
-.dashboard-content {
-    padding: 20px;
-    min-height: calc(100vh - 76px);
-    display: flex;
-    flex-direction: column;
+.list-group-item-action.single-active:hover {
+    background-color: var(--dashboard-primary) !important;
+    color: #ffffff !important;
 }
 
-.page-heading {
-    margin-bottom: 25px;
+.list-group-item-action.parent-active {
+    background-color: var(--dashboard-secondary) !important;
+    color: #ffffff !important;
 }
 
-.page-heading h1 {
-    margin-bottom: 7px;
-    color: #1e293b;
-    font-size: 25px;
-    font-weight: 750;
-    letter-spacing: -.6px;
+.list-group-item-action.parent-active:hover {
+    background-color: var(--dashboard-primary) !important;
+    color: #ffffff !important;
 }
 
-.page-heading p {
-    margin: 0;
-    color: #94a3b8;
-    font-size: 13px;
+.list-group-item-action[aria-expanded="true"] {
+    background-color: var(--dashboard-secondary) !important;
+    color: #ffffff !important;
 }
 
-/* MOBILE */
-@media (max-width: 991.98px) {
-    .dashboard-main {
-        margin-left: 0 !important;
-    }
-
-    .dashboard-content {
-        padding: 22px 18px;
-    }
+.list-group-item-action[aria-expanded="true"]:hover {
+    background-color: var(--dashboard-primary) !important;
+    color: #ffffff !important;
 }
 
-@media (max-width: 575.98px) {
-    .dashboard-content {
-        padding: 18px 14px;
-    }
-
-    .page-heading h1 {
-        font-size: 21px;
-    }
+.list-group-item-action[aria-expanded="false"]:hover {
+    background-color: var(--dashboard-primary) !important;
+    color: #ffffff !important;
 }
+
+.submenu-link:hover {
+    background-color: var(--dashboard-secondary) !important;
+    color: #fff !important;
+}
+
+.submenu-link.active {
+    background-color: var(--dashboard-primary);
+    color: #fff;
+}
+
+/* Icon menu utama */
+.list-group-item-action i {
+    color: inherit;
+}
+
+/* Submenu */
+.submenu-link {
+    padding-left: 2rem !important;
+}
+
+.submenu-link i {
+    font-size: 12px;
+}
+
+/* Submenu Arrow */
+.submenu-arrow {
+    font-size: 11px;
+    transition: transform .25s ease;
+}
+
+/* Arrow ketika submenu terbuka */
+[aria-expanded="true"] .submenu-arrow {
+    transform: rotate(180deg);
+}
+
+/* Nested submenu */
+.nested-submenu-link {
+    padding-left: 3rem !important;
+}
+
+/* Nested submenu active */
+.nested-submenu-link.active {
+    background-color: var(--dashboard-primary);
+    color: #fff;
+}
+
+/* Nested submenu arrow */
+.submenu-link .submenu-arrow {
+    transition: transform .25s ease;
+}
+
+.submenu-link[aria-expanded="true"] .submenu-arrow {
+    transform: rotate(180deg);
+}
+/* ------------------------------------------------------------------------ */

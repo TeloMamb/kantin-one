@@ -2,9 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\DataTables\UsersDataTable;
+use App\DataTables\UsersTrashDataTable;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\ActivityLogger;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 
 class UserController extends Controller
@@ -13,8 +17,10 @@ class UserController extends Controller
     /* -------------------------------------------------------------------------- */
     private function ensureAdministrator(): void
     {
+        $user = Auth::guard()->user();
+
         abort_unless(
-            auth()->user()?->isAdministrator(),
+            $user instanceof User && $user->isAdministrator(),
             403,
             'Anda tidak memiliki akses ke halaman ini.'
         );
@@ -25,8 +31,11 @@ class UserController extends Controller
     /* -------------------------------------------------------------------------- */
     private function ensureUserAccessible(User $user): void
     {
+        $currentUser = Auth::guard()->user();
+
         abort_if(
-            $user->isSuperAdmin() && ! auth()->user()?->isSuperAdmin(),
+            $user->isSuperAdmin() &&
+            ! ($currentUser instanceof User && $currentUser->isSuperAdmin()),
             403,
             'Anda tidak memiliki akses untuk mengelola akun Super Admin.'
         );
@@ -46,8 +55,9 @@ class UserController extends Controller
     private function roles(): array
     {
         $roles = ['administrator', 'canteen_manager', 'tenant', 'tenant_employee'];
+        $currentUser = Auth::guard()->user();
 
-        if (auth()->user()?->isSuperAdmin()) {
+        if ($currentUser instanceof User && $currentUser->isSuperAdmin()) {
             array_unshift($roles, 'super_admin');
         }
 
@@ -108,45 +118,23 @@ class UserController extends Controller
 
     /* Index, Search & Pagination */
     /* -------------------------------------------------------------------------- */
-    public function index(Request $request)
+    public function index(UsersDataTable $dataTable)
     {
         $this->ensureAdministrator();
 
-        $users = User::query()
+        $currentUser = Auth::guard()->user();
+        $visibleUsers = User::query()
             ->when(
-                ! auth()->user()->isSuperAdmin(),
+                ! ($currentUser instanceof User && $currentUser->isSuperAdmin()),
                 fn ($query) => $query->where('role', '!=', 'super_admin')
-            )
-            ->when($request->input('search'), function ($query, $search) {
-                $query->where(function ($q) use ($search) {
-                    $q->where('name', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%")
-                        ->orWhere('username', 'like', "%{$search}%");
-                });
-            })
-            ->when($request->input('role'), function ($query, $role) {
-                $query->where('role', $role);
-            })
-            ->when(
-                $request->input('status') !== null &&
-                $request->input('status') !== '',
-                function ($query) use ($request) {
-                    $query->where('is_active', $request->input('status'));
-                }
-            )
-            ->latest()
-            ->paginate(10, ['*'], 'page', max(1, (int) $request->input('page', 1)));
+            );
 
-        $data = [
-            'users' => $users,
+        return $dataTable->render('users.index', [
             'roles' => $this->roles(),
-        ];
-
-        if ($request->ajax()) {
-            return view('users.partials.table', compact('users'));
-        }
-
-        return view('users.index', $data);
+            'totalUsers' => (clone $visibleUsers)->count(),
+            'activeUsers' => (clone $visibleUsers)->where('is_active', true)->count(),
+            'inactiveUsers' => (clone $visibleUsers)->where('is_active', false)->count(),
+        ]);
     }
     /* -------------------------------------------------------------------------- */
 
@@ -171,7 +159,7 @@ class UserController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'username' => ['required', 'string', 'regex:/\A[a-z0-9_-]+\z/', 'max:50', 'unique:users,username'],
+            'username' => ['required', 'string', 'regex:/^[a-z0-9_-]+$/', 'max:50', 'unique:users,username'],
             'email' => ['nullable', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'role' => ['required', Rule::in($this->roles())],
@@ -182,16 +170,32 @@ class UserController extends Controller
         $tenantId = $validated['tenant_id'] ?? null;
         unset($validated['tenant_id']);
 
-        $validated['is_active'] = true;
-        $validated['is_protected'] = false;
-
         $user = User::create($validated);
         $user->tenant_id = $tenantId;
+        $user->is_active = true;
+        $user->is_protected = false;
         $user->save();
+
+        app(ActivityLogger::class)->log(
+            activity: 'user.created',
+            description: 'Administrator berhasil menambahkan akun pengguna.',
+            subject: $user,
+            properties: [
+                'new' => $user->only([
+                    'name',
+                    'username',
+                    'email',
+                    'role',
+                    'tenant_id',
+                    'is_active',
+                    'is_protected',
+                ]),
+            ]
+        );
 
         return redirect()
             ->route('users.index')
-            ->with('success', 'Pengguna berhasil ditambahkan.');
+            ->with('success', 'Akun berhasil dibuat.');
     }
     /* -------------------------------------------------------------------------- */
 
@@ -253,7 +257,7 @@ class UserController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'username' => ['required', 'string', 'regex:/\A[a-z0-9_-]+\z/', 'max:50',
+            'username' => ['required', 'string', 'regex:/^[a-z0-9_-]+$/', 'max:50',
                 Rule::unique('users', 'username')->ignore($user->id),
             ],
             'email' => ['nullable', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
@@ -264,6 +268,8 @@ class UserController extends Controller
 
         $tenantId = $validated['tenant_id'] ?? null;
         unset($validated['tenant_id']);
+
+        $passwordChanged = ! empty($validated['password']);
 
         if (empty($validated['password'])) {
             unset($validated['password']);
@@ -280,13 +286,48 @@ class UserController extends Controller
                 ->withErrors(['role' => 'Tidak dapat mengubah role Administrator aktif terakhir.']);
         }
 
+        $trackedAttributes = [
+            'name',
+            'username',
+            'email',
+            'role',
+            'tenant_id',
+            'is_active',
+            'is_protected',
+        ];
+
+        $oldValues = $user->only($trackedAttributes);
+
         $user->fill($validated);
         $user->tenant_id = $tenantId;
         $user->save();
 
+        $newValues = $user->only($trackedAttributes);
+        $changedKeys = array_keys(array_diff_assoc($newValues, $oldValues));
+        $oldChanges = array_intersect_key($oldValues, array_flip($changedKeys));
+        $newChanges = array_intersect_key($newValues, array_flip($changedKeys));
+
+        if ($passwordChanged) {
+            app(ActivityLogger::class)->log(
+                activity: 'user.password_reset',
+                description: 'Administrator berhasil mengubah password melalui halaman Edit Pengguna.',
+                subject: $user
+            );
+        }
+
+        app(ActivityLogger::class)->log(
+            activity: 'user.updated',
+            description: 'Administrator berhasil memperbarui akun pengguna.',
+            subject: $user,
+            properties: [
+                'old' => $oldChanges,
+                'new' => $newChanges,
+            ]
+        );
+
         return redirect()
             ->route('users.show')
-            ->with('success', 'Data pengguna berhasil diperbarui.');
+            ->with('success', 'Akun berhasil diperbarui.');
     }
     /* -------------------------------------------------------------------------- */
 
@@ -298,13 +339,17 @@ class UserController extends Controller
         $user = $this->selectUser($request);
         $this->ensureUserNotProtected($user);
 
-        if ($user->id === auth()->id()) {
+        if ($user->id === Auth::id()) {
             return back()->with('error', 'Anda tidak dapat mengubah status akun sendiri.');
         }
 
         // Lindungi Administrator aktif terakhir dari Administrator biasa.
         // Super Admin tetap boleh menonaktifkannya.
-        if (! auth()->user()->isSuperAdmin() && $user->is_active && $user->role === 'administrator' &&
+        $currentUser = Auth::guard()->user();
+        if (
+            ! ($currentUser instanceof User && $currentUser->isSuperAdmin()) &&
+            $user->is_active &&
+            $user->role === 'administrator' &&
             User::where('role', 'administrator')
                 ->where('is_active', true)
                 ->count() <= 1
@@ -313,11 +358,27 @@ class UserController extends Controller
                 ->with('error', 'Administrator aktif terakhir tidak dapat dinonaktifkan.');
         }
 
-        $user->update(['is_active' => ! $user->is_active]);
+        $oldStatus = $user->is_active;
+        $user->is_active = ! $user->is_active;
+        $user->save();
+
+        app(ActivityLogger::class)->log(
+            activity: 'user.status_changed',
+            description: 'Administrator berhasil mengubah status akun pengguna.',
+            subject: $user,
+            properties: [
+                'old' => [
+                    'is_active' => $oldStatus,
+                ],
+                'new' => [
+                    'is_active' => $user->is_active,
+                ],
+            ]
+        );
 
         $message = $user->is_active
-            ? 'Akun pengguna berhasil diaktifkan.'
-            : 'Akun pengguna berhasil dinonaktifkan.';
+            ? 'Akun berhasil diaktifkan kembali.'
+            : 'Akun telah dinonaktifkan.';
 
         return back()->with('success', $message);
     }
@@ -331,7 +392,7 @@ class UserController extends Controller
         $user = $this->selectUser($request);
         $this->ensureUserNotProtected($user);
 
-        if ($user->id === auth()->id()) {
+        if ($user->id === Auth::id()) {
             return back()->with('error', 'Anda tidak dapat menghapus akun sendiri.');
         }
 
@@ -339,29 +400,42 @@ class UserController extends Controller
             return back()->with('error', 'Nonaktifkan akun terlebih dahulu sebelum menghapusnya.');
         }
 
+        $deletedUserData = $user->only([
+            'name',
+            'username',
+            'email',
+            'role',
+            'tenant_id',
+            'is_active',
+            'is_protected',
+        ]);
+
         $user->delete();
+
+        app(ActivityLogger::class)->log(
+            activity: 'user.deleted',
+            description: 'Administrator berhasil menghapus akun pengguna.',
+            subject: $user,
+            properties: [
+                'deleted' => $deletedUserData,
+            ]
+        );
 
         return redirect()
             ->route('users.index')
-            ->with('success', 'Akun pengguna berhasil dihapus.');
+            ->with('success', 'Akun berhasil dihapus.');
     }
     /* -------------------------------------------------------------------------- */
 
     /* Trash, Restore & Force Delete */
     /* -------------------------------------------------------------------------- */
-    public function trash()
+    public function trash(UsersTrashDataTable $dataTable)
     {
         $this->ensureAdministrator();
 
-        $users = User::onlyTrashed()
-            ->when(
-                ! auth()->user()->isSuperAdmin(),
-                fn ($query) => $query->where('role', '!=', 'super_admin')
-            )
-            ->latest('deleted_at')
-            ->paginate(10);
-
-        return view('users.trash', compact('users'));
+        return $dataTable->render('users.trash', [
+            'roles' => $this->roles(),
+        ]);
     }
 
     public function restore(Request $request)
@@ -371,9 +445,26 @@ class UserController extends Controller
         $this->ensureUserNotProtected($user);
         $user->restore();
 
+        app(ActivityLogger::class)->log(
+            activity: 'user.restored',
+            description: 'Administrator berhasil memulihkan akun pengguna.',
+            subject: $user,
+            properties: [
+                'restored' => $user->only([
+                    'name',
+                    'username',
+                    'email',
+                    'role',
+                    'tenant_id',
+                    'is_active',
+                    'is_protected',
+                ]),
+            ]
+        );
+
         return redirect()
             ->route('users.trash')
-            ->with('success', 'Akun pengguna berhasil dipulihkan.');
+            ->with('success', 'Akun berhasil dipulihkan.');
     }
 
     public function forceDelete(Request $request)
@@ -382,7 +473,27 @@ class UserController extends Controller
         $user = $this->selectUser($request, true);
         $this->ensureUserNotProtected($user);
         $userId = $user->id;
+
+        $deletedUserData = $user->only([
+            'name',
+            'username',
+            'email',
+            'role',
+            'tenant_id',
+            'is_active',
+            'is_protected',
+        ]);
+
         $user->forceDelete();
+
+        app(ActivityLogger::class)->log(
+            activity: 'user.force_deleted',
+            description: 'Administrator berhasil menghapus akun pengguna secara permanen.',
+            subject: $user,
+            properties: [
+                'deleted' => $deletedUserData,
+            ]
+        );
 
         // Bersihkan session jika pengguna yang dihapus
         // masih tersimpan sebagai pengguna terpilih.
@@ -394,13 +505,80 @@ class UserController extends Controller
             session()->forget('users.reset_password_user_id');
         }
 
+        if (session('users.main_reset_password_user_id') === $userId) {
+            session()->forget('users.main_reset_password_user_id');
+        }
+
         return redirect()
             ->route('users.trash')
-            ->with('success', 'Akun pengguna berhasil dihapus permanen.');
+            ->with('success', 'Akun telah dihapus secara permanen.');
     }
     /* -------------------------------------------------------------------------- */
 
     /* Reset Password */
+    /* -------------------------------------------------------------------------- */
+    /* Halaman Utama Reset Password */
+    /* -------------------------------------------------------------------------- */
+    public function resetPasswordUser()
+    {
+        $this->ensureAdministrator();
+
+        $currentUser = Auth::guard()->user();
+        $users = User::query()
+            ->where('is_protected', false)
+            ->when(
+                ! ($currentUser instanceof User && $currentUser->isSuperAdmin()),
+                fn ($query) => $query->where('role', '!=', 'super_admin')
+            )
+            ->orderBy('name')
+            ->get(['id', 'name', 'username', 'role']);
+
+        $selectedUser = null;
+
+        return view('users.reset_password_user', compact(
+            'users',
+            'selectedUser'
+        ));
+    }
+
+    public function selectResetPasswordUser(Request $request)
+    {
+        $this->ensureAdministrator();
+        $user = $this->selectUser($request);
+        $this->ensureUserNotProtected($user);
+
+        return redirect()
+            ->route('users.reset-password-user')
+            ->with('selected_reset_password_user_id', $user->id);
+    }
+
+    public function updateResetPasswordUser(Request $request)
+    {
+        $this->ensureAdministrator();
+        $user = $this->selectUser($request);
+        $this->ensureUserNotProtected($user);
+
+        $validated = $request->validate([
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $user->update([
+            'password' => $validated['password'],
+        ]);
+
+        app(ActivityLogger::class)->log(
+            activity: 'user.password_reset',
+            description: 'Administrator berhasil mereset password akun melalui halaman Reset Password User.',
+            subject: $user
+        );
+
+        return redirect()
+            ->route('users.reset-password-user')
+            ->with('success', 'Password pengguna berhasil diperbarui.');
+    }
+    /* -------------------------------------------------------------------------- */
+
+    /* Reset Password pada tombol Aksi di halaman utama Akun */
     /* -------------------------------------------------------------------------- */
     public function startPasswordReset(Request $request)
     {
@@ -444,11 +622,17 @@ class UserController extends Controller
             'password' => $validated['password'],
         ]);
 
+        app(ActivityLogger::class)->log(
+            activity: 'user.password_reset',
+            description: 'Administrator berhasil mereset password akun pengguna.',
+            subject: $user
+        );
+
         session()->forget('users.reset_password_user_id');
 
         return redirect()
             ->route('users.show')
-            ->with('success', 'Password pengguna berhasil diperbarui.');
+            ->with('success', 'Akun telah berhasil reset password.');
     }
     /* -------------------------------------------------------------------------- */
 }

@@ -1,9 +1,10 @@
-
 services:
   kantin-one:
     build:
       context: .
       dockerfile: Dockerfile
+
+    image: kantin-one:latest
 
     container_name: kantin-one-app
 
@@ -16,6 +17,44 @@ services:
 
     volumes:
       - ./src:/var/www/html
+
+    healthcheck:
+      test:
+        - CMD
+        - php
+        - -r
+        - "$$context = stream_context_create(['http' => ['ignore_errors' => true, 'timeout' => 4]]); $$body = @file_get_contents('http://127.0.0.1/up', false, $$context); exit(isset($$http_response_header[0]) && str_contains($$http_response_header[0], ' 200 ') ? 0 : 1);"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+    networks:
+      - kantin-network
+
+  queue-worker:
+    image: kantin-one:latest
+    container_name: kantin-one-worker
+
+    restart: unless-stopped
+
+    working_dir: /var/www/html
+
+    command:
+      - php
+      - artisan
+      - queue:work
+      - database
+      - --sleep=3
+      - --tries=3
+      - --timeout=60
+      - --memory=128
+
+    volumes:
+      - ./src:/var/www/html
+
+    mem_limit: 192m
+    cpus: 0.50
 
     networks:
       - kantin-network
@@ -43,6 +82,28 @@ services:
       interval: 10s
       timeout: 3s
       retries: 5
+
+    networks:
+      - kantin-network
+  
+  scheduler:
+    image: kantin-one:latest
+    container_name: kantin-one-scheduler
+
+    restart: unless-stopped
+
+    working_dir: /var/www/html
+
+    command:
+      - php
+      - artisan
+      - schedule:work
+
+    volumes:
+      - ./src:/var/www/html
+
+    mem_limit: 128m
+    cpus: 0.25
 
     networks:
       - kantin-network

@@ -1,28 +1,25 @@
-@import 'tailwindcss';
+/* Fonts */
+/* @import url('https://fonts.bunny.net/css?family=Nunito'); */
+ 
+/* Bootstrap */
 @import "bootstrap/dist/css/bootstrap.min.css";
+ 
+/* DataTables */
+@import 'bootstrap-icons/font/bootstrap-icons.css';
+@import "datatables.net-bs5/css/dataTables.bootstrap5.min.css";
+
+/* Font Awesome (Icon Pack) */
 @import "@fortawesome/fontawesome-free/css/all.min.css";
 
 @import './base/variables.css';
-/* @import './base/typography.css'; */
+@import './base/typography.css';
 
 @import './layouts/dashboard.css';
 @import './layouts/auth.css';
 
+@import './components/datatables.css';
 @import './components/navbar.css';
 @import './components/sidebar.css';
-
-@import './pages/customer-order.css';
-@import './pages/tenants-order.css';
-@import './pages/products-order.css';
-@import './pages/cart-order.css';
-@import './pages/checkout-order.css';
-@import './pages/confirmation-order.css';
-@import './pages/status-order.css';
-
-@import './pages/tenant-orders.css';
-@import './pages/tenant-sales.css';
-@import './pages/tenant-dashboard.css';
-@import './pages/tenant-products.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';

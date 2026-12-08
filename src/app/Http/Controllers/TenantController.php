@@ -28,8 +28,18 @@ class TenantController extends Controller
     private function generateTenantCode(): string
     {
         do {
-            $code = 'TN-'.str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-        } while (Tenant::where('code', $code)->exists());
+            $code = 'TN-' . str_pad(
+                (string) random_int(0, 999999),
+                6,
+                '0',
+                STR_PAD_LEFT
+            );
+
+            $exists = Tenant::withTrashed()
+                ->where('code', $code)
+                ->exists();
+
+        } while ($exists);
 
         return $code;
     }
@@ -100,6 +110,7 @@ class TenantController extends Controller
         return view('tenants.create');
     }
 
+    
     public function store(Request $request)
     {
         $this->ensureAdministrator();
@@ -121,6 +132,7 @@ class TenantController extends Controller
             ->route('tenants.index')
             ->with('success', 'Tenant berhasil ditambahkan.');
     }
+
     /* -------------------------------------------------------------------------- */
 
     /* Tenant Detail */
@@ -191,7 +203,8 @@ class TenantController extends Controller
     {
         $this->ensureAdministrator();
         $tenant = $this->selectTenant($request);
-        $tenant->update(['is_active' => ! $tenant->is_active]);
+        $tenant->is_active = ! $tenant->is_active;
+        $tenant->save();
 
         $message = $tenant->is_active
             ? 'Tenant berhasil diaktifkan.'
