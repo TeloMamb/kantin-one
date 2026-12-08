@@ -8,6 +8,11 @@ import './modules/auto-refresh.js';
 import './modules/tooltips.js';
 import './layouts/dashboard.js';
 
+import './pages/customer/cart-order.js';
+import './pages/customer/order-tracking.js';
+import './pages/customer/products-order.js';
+import './pages/customer/tenant-orders.js';
+
 window.bootstrap = bootstrap;
 window.Swal = Swal;
 window.Chart = Chart;
